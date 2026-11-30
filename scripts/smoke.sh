@@ -40,6 +40,12 @@ else
   bad "--help"
 fi
 
+if python3 "${REPO_DIR}/scripts/test_check_installed.py"; then
+  ok "check-installed detecta CLI obsoleto o fallido en PATH"
+else
+  bad "check-installed en PATH"
+fi
+
 if python3 -m py_compile "${REPO_DIR}/gui/control_panel.py"; then
   ok "GUI compila"
 else

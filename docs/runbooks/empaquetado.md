@@ -45,7 +45,7 @@ gh attestation verify ilutex-vX.Y.Z-linux-x86_64.tar.gz --repo Soluciones-Alexen
 | Unidades systemd en `~/.local` | `install.sh` reescribe `/usr/bin` → `%h/.local/bin`. El paquete debe quedar en `/usr/bin`. |
 | `ilutex --version` viejo tras `install.sh` | Shim mise o `/usr/bin` delante de `~/.local/bin`. El instalador avisa (`AVISO: … sombrea …`). Quita el shim o alinea el paquete de sistema. |
 | Menú abre GUI rota | El `.desktop` de usuario usa `Exec` absoluto a `~/.local/bin/ilutex-gui`. El de sistema (`package()`) usa `/usr/bin/ilutex-gui`. |
-| Drift versión instalada vs repo | `make check-installed` compara `Cargo.toml` con binarios, unidades y `.desktop` presentes. |
+| Drift versión instalada vs repo | `make check-installed` compara `Cargo.toml` con el CLI que resuelve `PATH`, las copias de usuario y sistema, las unidades y los `.desktop` presentes. Si solo difiere `PATH`, usa `type -a ilutex` para localizar la instalación que tiene prioridad. |
 
 ## Precedencia de canales
 
