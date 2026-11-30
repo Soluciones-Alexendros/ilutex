@@ -11,8 +11,9 @@ fail=0
 seen=0
 
 bin_version() {
-  local bin="$1"
-  "$bin" --version 2>/dev/null | awk '{print $NF}'
+  local bin="$1" output
+  output=$("$bin" --version 2>/dev/null) || return 1
+  awk '{print $NF}' <<< "$output"
 }
 
 check_bin() {
@@ -20,8 +21,7 @@ check_bin() {
   [ -x "$path" ] || return 0
   seen=1
   local ver
-  ver="$(bin_version "$path" || true)"
-  if [ "$ver" = "$cargo_version" ]; then
+  if ver=$(bin_version "$path") && [ "$ver" = "$cargo_version" ]; then
     echo "ok: ${label} ${path} = ${ver}"
   else
     echo "drift: ${label} ${path} = ${ver:-?} (Cargo ${cargo_version})" >&2
@@ -43,8 +43,7 @@ check_unit_exec() {
     fail=1
     return 0
   fi
-  ver="$(bin_version "$bin" || true)"
-  if [ "$ver" = "$cargo_version" ]; then
+  if ver=$(bin_version "$bin") && [ "$ver" = "$cargo_version" ]; then
     echo "ok: unidad ${unit} → ${bin} = ${ver}"
   else
     echo "drift: unidad ${unit} → ${bin} = ${ver:-?} (Cargo ${cargo_version})" >&2
@@ -77,8 +76,7 @@ check_desktop_exec() {
     fail=1
     return 0
   fi
-  ver="$("$bin" --version 2>/dev/null | awk '{print $NF}' || true)"
-  if [ "$ver" = "$cargo_version" ]; then
+  if ver=$(bin_version "$bin") && [ "$ver" = "$cargo_version" ]; then
     echo "ok: desktop ${desk} → ${bin} = ${ver}"
   else
     echo "drift: desktop ${desk} → ${bin} = ${ver:-?} (Cargo ${cargo_version})" >&2
@@ -88,6 +86,10 @@ check_desktop_exec() {
 
 echo "Cargo.toml: ${cargo_version}"
 
+# find_binary() en la mesa GTK también busca primero en PATH.
+if active_bin=$(type -P ilutex); then
+  check_bin "$active_bin" "PATH"
+fi
 check_bin "${HOME}/.local/bin/ilutex" "usuario"
 check_bin /usr/bin/ilutex "sistema"
 

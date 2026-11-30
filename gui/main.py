@@ -283,9 +283,14 @@ def _run_window(open_preferences=False, hide_on_close=False):
     return app.run(None)
 
 
+def _restart_as_window():
+    # GTK4 necesita un intérprete limpio si la bandeja ya cargó GTK3.
+    os.execl(sys.executable, sys.executable, os.path.abspath(__file__))
+
+
 def _run_tray():
     try:
-        TrayIndicator, _TrayUnavailable = _load_tray()
+        TrayIndicator, TrayUnavailable = _load_tray()
     except Exception as exc:
         print("Aviso: bandeja no disponible (%s); abriendo ventana." % exc,
               file=sys.stderr)
@@ -294,9 +299,14 @@ def _run_tray():
                   file=sys.stderr)
         except Exception:
             log_exc("sugerencia de bandeja")
-        return _run_window()
+        return _restart_as_window()
     client = _load_client()
-    return _run_tray_only(client, TrayIndicator)
+    try:
+        return _run_tray_only(client, TrayIndicator)
+    except TrayUnavailable as exc:
+        print("Aviso: bandeja no disponible (%s); abriendo ventana." % exc,
+              file=sys.stderr)
+        return _restart_as_window()
 
 
 def _run_tray_only(client, TrayIndicator):
@@ -312,7 +322,7 @@ def _run_tray_only(client, TrayIndicator):
         _aviso_falta("GTK3 para la bandeja", exc, "bandeja")
         print("ilutex-gui: abriendo la ventana en su lugar.",
               file=sys.stderr)
-        return _run_window()
+        return _restart_as_window()
 
     here = os.path.dirname(os.path.abspath(__file__))
     ventanas = []

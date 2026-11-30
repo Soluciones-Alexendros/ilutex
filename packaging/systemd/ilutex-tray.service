@@ -3,6 +3,8 @@ Description=iLutex — bandeja del sistema
 # Tras la sesión gráfica: el host de bandeja (Quickshell, Waybar…) ya existe.
 After=graphical-session.target
 PartOf=graphical-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
 
 [Service]
 Type=simple
