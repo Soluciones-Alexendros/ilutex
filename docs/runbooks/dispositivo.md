@@ -9,4 +9,6 @@
 | «ya hay una escritura» | `/run/ilutex/writer.lock` y grupo `ilutex` | Otro comando del producto tiene el candado. Si el directorio no existe, reinstala el paquete (`tmpfiles.d` / `sysusers.d`) y entra en una sesión donde el grupo ya esté activo. |
 | Color no sobrevive al reinicio | Unidad `ilutex.service` (usuario) | El `.deb`/AUR apunta a `/usr/bin/ilutex restore`. Tras `install.sh`, las unidades usan `~/.local/bin`. |
 
-La GUI nunca toca hidraw: habla con el CLI por subproceso (ADR 9).
+La mesa Tauri usa `ilutex::api` en proceso para color, estado y vista previa
+(ADR 15); brillo, animación, parada, restauración y apagado van al binario
+`ilutex` por `cli_spawn`. El hidraw solo lo abre el núcleo tras el candado.

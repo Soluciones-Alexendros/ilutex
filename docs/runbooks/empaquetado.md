@@ -16,7 +16,19 @@ git push origin vX.Y.Z
 `.github/workflows/release.yml` publica tarball, `.deb`, SBOM CycloneDX,
 `SHA256SUMS`, la firma `SHA256SUMS.asc` y attestation de procedencia.
 Exporta `SOURCE_DATE_EPOCH` con la fecha del commit del tag (no afirma
-builds bit a bit).
+builds bit a bit). Permisos del workflow: `contents: write`,
+`id-token: write`, `attestations: write`. `npm.yml` queda en
+`contents: read` y publica con el token de npm, no con escritura al repo.
+
+### REL-01 — checklist de artefacto
+
+Tras un tag (o en un dry-run de CI):
+
+1. Versiones alineadas: tag = `crates/ilutex-cli` = `npm/package.json` = `pkgver` AUR (`scripts/check-version.sh`).
+2. Builds con lockfile: `pnpm install --frozen-lockfile`, `cargo build --locked`.
+3. Sumas y firma: `SHA256SUMS` + `SHA256SUMS.asc` + cosign keyless + attestation.
+4. Instalación limpia → actualización → desinstalación → vuelta a la versión anterior: el estado de usuario en XDG se conserva; no quedan udev/sysusers/tmpfiles/autostart huérfanos.
+5. El `.deb`/tarball no embebe el servidor Vite de desarrollo (`custom-protocol`).
 
 **Antes del primer tag tras merge:** secret `ILUTEX_RELEASE_GPG_KEY` (clave
 privada **sin passphrase**; el runner no soporta PIN) **y** commit de
@@ -70,7 +82,7 @@ ILUTEX_ROOT=/ruta/al/root ./scripts/install.sh
 Deja, bajo `$ILUTEX_ROOT`: `usr/lib/udev/rules.d/70-ilutex.rules` (origen
 empaquetado que usa pkexec), `etc/udev/rules.d/70-ilutex.rules` (regla
 activa), `usr/lib/sysusers.d/ilutex.conf`, `usr/lib/tmpfiles.d/ilutex.conf` y
-el candado `run/ilutex/writer.lock` (modos `0770`/`0660`).
+el candado `run/ilutex/writer.lock` (modos `0750`/`0660`).
 
 - Sin `ILUTEX_ROOT` (o relativa), el instalador funciona en vivo como siempre.
 - El modo offline **no usa sudo** ni `udevadm` y no depende de systemd: el

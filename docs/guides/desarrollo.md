@@ -35,8 +35,10 @@ Checklist ejecutable (en orden; la fachada es `make validate`):
   `cargo run --release --example bench_colors` (`Instant` + `black_box`)
   se conserva.
 - **Presupuesto hardware (manual)**: p95 ≤ **50 ms** para `ilutex set`
-  contra el teclado real. Esa medición **no** entra en CI (los runners no
-  tienen el dispositivo) y **no** debe fallar jobs por hardware ausente.
+  contra el teclado real. Procedimiento y muestras en
+  [latencia-hardware.md](./latencia-hardware.md). Esa medición **no** entra
+  en CI (los runners no tienen el dispositivo) y **no** debe fallar jobs por
+  hardware ausente.
 - **Property tests**: `src/color.rs` y `src/protocol.rs` incluyen pruebas
   pseudoaleatorias deterministas con un xorshift64 de semilla fija (sin
   `proptest`, ver ADR 10); corren con el resto de `cargo test`.
