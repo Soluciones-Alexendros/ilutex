@@ -1,0 +1,30 @@
+[package]
+name = "ilutex-desktop"
+version = "0.1.0-spike"
+description = "Spike Tauri 2 — GUI mínima para ilutex"
+edition = "2021"
+rust-version = "1.92"
+
+[[bin]]
+name = "ilutex-gui"
+path = "src/main.rs"
+
+[lib]
+name = "ilutex_desktop_lib"
+crate-type = ["rlib"]
+path = "src/lib.rs"
+
+[build-dependencies]
+tauri-build = { version = "=2.8.0", features = [] }
+
+[dependencies]
+ilutex = { path = "../../.." }
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "=2.13.0", features = [] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+codegen-units = 1
+panic = "abort"

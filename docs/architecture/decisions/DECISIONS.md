@@ -16,6 +16,7 @@
 | 12 | Alineación al canon P0+P1+P2 | Aceptada | Jobs `quality`/`test`/`build`/`smoke`, docs canónicos y Renovate; sin clonar stacks ajenos. |
 | 13 | Exclusión por descriptor y un solo escritor | Aceptada, enmendada | Todo escritor HID toma el mismo `flock` en `/run/ilutex/writer.lock`. Sin daemon. La sesión activa no es una política adicional. |
 | 14 | i18n de la GUI: msgids en inglés, catálogos `es`/`en` | Aceptada | La GUI usa gettext con msgids en inglés; `es.po` traduce y `en.po` es identidad. El CLI Rust no se traduce. |
+| 15 | GUI Tauri enlaza el núcleo como `rlib` | Propuesta | Spike Fase 0: `ilutex-gui` enlaza `ilutex::api` en proceso; enmienda el espíritu del ADR 9 y acota el ADR 2 al paquete `ilutex`. |
 
 ## 1. Nombre: `keybackcon` / "Keyboard Backlight Controls"
 **Estado: histórico.** Desde 3.0.0 el producto se llama `ilutex` (binario
@@ -207,3 +208,25 @@ proyecto a un solo idioma y dejaban el `.pot` fuera de sincronía con el
 código (los msgids apuntaban a `control_panel.py`, hoy un shim de
 `window.py`). Fuente en inglés y catálogos reales es el formato estándar
 de gettext y no obliga a renombrar msgids al añadir idiomas.
+
+## 15. GUI Tauri enlaza el núcleo como `rlib`
+**Estado: propuesta** (spike Fase 0, sin aceptación hasta revisión de
+producto).
+
+La GUI futura basada en Tauri 2 (`ilutex-gui`, binario aparte) enlaza el
+paquete `ilutex` como biblioteca (`rlib`) y consume la fachada estrecha
+`ilutex::api` (`set_color`, `status`, `parse_color`). El binario `ilutex`
+sigue siendo el único dueño de animaciones en primer plano y conserva
+`[dependencies]` vacío (enmienda explícita del ADR 2: el candado de cero
+dependencias aplica al **paquete** `ilutex`, no al árbol de la app
+desktop).
+
+**Enmienda al ADR 9.** La GUI deja de hablar **solo** por subproceso; el
+spike demuestra enlace en proceso sin `cdylib`/`staticlib` ni FFI del
+protocolo. La GUI Python actual (`gui/`) no se borra en Fase 0; conviven
+hasta el corte de producto.
+
+Motivo: evitar latencia y duplicación de contratos respecto a `ilutex
+set`/`info`, manteniendo el protocolo en un solo crate y dos binarios
+(CLI + GUI). Criterio de aceptación de esta ADR: cierre del spike
+(`apps/desktop/SPIKE.md`) con recomendación explícita de seguir o parar.

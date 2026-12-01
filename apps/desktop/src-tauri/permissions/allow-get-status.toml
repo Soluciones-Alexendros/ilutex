@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-get-status"
+description = "Permite el comando get_status"
+commands.allow = ["get_status"]
