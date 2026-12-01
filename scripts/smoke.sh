@@ -7,22 +7,6 @@ say() { printf '%s\n' "$*"; }
 ok() { say "  ok: $*"; }
 bad() { say "  FALLO: $*"; fail=1; }
 
-# Python con PyGObject (misma idea que packaging/ilutex-gui): el PATH puede
-# tener mise/pyenv sin gi. Vacío → no hay candidato.
-find_python_gi() {
-  local cand
-  for cand in "${ILUTEX_PYTHON:-}" python3 /usr/bin/python3 python; do
-    [ -n "$cand" ] || continue
-    command -v "$cand" >/dev/null 2>&1 || continue
-    if "$cand" -c 'import gi' >/dev/null 2>&1; then
-      printf '%s\n' "$cand"
-      return 0
-    fi
-  done
-  return 1
-}
-PY_GI="$(find_python_gi || true)"
-
 say "==> ilutex smoke"
 if [ ! -x "${REPO_DIR}/target/release/ilutex" ]; then
   cargo build --release --manifest-path "${REPO_DIR}/Cargo.toml" >/dev/null

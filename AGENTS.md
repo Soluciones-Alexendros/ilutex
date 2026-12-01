@@ -46,7 +46,7 @@ Una sesión = una unidad cohesiva. PR pequeño. Mensajes al humano y commits en 
 ## Stack y comandos
 
 - Rust workspace: núcleo+CLI MSRV 1.87 (`crates/ilutex-core`, `crates/ilutex-cli`); desktop MSRV 1.92 (`apps/desktop`)
-- CLI sin crates externos en producción; GUI Tauri + transición Python GTK4 (`gui/`)
+- CLI sin crates externos en producción; mesa Tauri (`apps/desktop`, WebKitGTK)
 - Empaquetado: `cargo-deb`, AUR (`packaging/aur/`), udev/systemd
 
 ```bash
@@ -72,7 +72,6 @@ CI principal (`.github/workflows/ci.yml`): jobs `quality`, `test`, `build`, `smo
 crates/ilutex-core/   Núcleo HID (protocol, lamp, color, state, api)
 crates/ilutex-cli/    Binario `ilutex`
 apps/desktop/         Mesa Tauri (`ilutex-gui`)
-gui/                  Mesa GTK4 (hasta corte; subproceso al CLI)
 packaging/            udev, systemd, desktop, debian, AUR
 scripts/              install.sh (+ install-cli/gui), smoke.sh
 docs/                 architecture/, guides/, runbooks/

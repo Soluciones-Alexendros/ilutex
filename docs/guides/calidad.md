@@ -4,7 +4,7 @@
 
 | Job | Qué hace |
 | --- | -------- |
-| `quality` | `gitleaks` CLI (binario pinado + checksum SHA256) + `gitleaks/gitleaks-action` pinado por SHA si existe el secret `GITLEAKS_LICENSE` (requerido en orgs); `cargo fmt --check`; `clippy --all-targets -D warnings` (+ `clippy::cognitive_complexity`); rustdoc `-D warnings`; `cargo audit` (versión pinada); `cargo tarpaulin --fail-under 70` (pinado; excluye `packaging/`/`examples/`/`benches/`/`src/main.rs`); lockfile: versión `ilutex` alineada y `[dependencies]` vacío (ADR 2; el lock MAY incluir el árbol de `criterion` en `[dev-dependencies]`); `py_compile gui/*.py`; `scripts/check-gui-imports.py` + unittest del checker; shellcheck; i18n; suite GUI con `HOME` temporal, `unshare -rn`, `dbus-run-session` y xvfb |
+| `quality` | `gitleaks` CLI (binario pinado + checksum SHA256) + `gitleaks/gitleaks-action` pinado por SHA si existe el secret `GITLEAKS_LICENSE` (requerido en orgs); `cargo fmt --check`; `clippy --all-targets -D warnings` (+ `clippy::cognitive_complexity`); rustdoc `-D warnings`; `cargo audit` (versión pinada); `cargo tarpaulin --fail-under 70` (pinado; excluye `packaging/`/`examples/`/`benches/`/`crates/ilutex-cli/*`); lockfile: versión `ilutex-core` alineada y `[dependencies]` vacío (ADR 2; el lock MAY incluir el árbol de `criterion` en `[dev-dependencies]`); `pnpm tsc` (mesa TS); `py_compile scripts/*.py`; shellcheck; i18n (`check-i18n.py`, msgfmt) |
 | `test` | `cargo test --locked -- --test-threads=1` y `cargo run --release --example bench_colors` (sale 0; sin umbral de tiempo) |
 | `test-arm64` | `cargo test --locked` en `ubuntu-24.04-arm` (entra en `ci-gate`) |
 | `build` | `cargo build --release --locked` y artefacto del binario |

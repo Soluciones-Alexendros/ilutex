@@ -95,15 +95,23 @@ def supported_locales():
 
 def extract_pot(dest):
     """Extrae los msgid del código a `dest`. True si xgettext funcionó."""
-    cmd = ["xgettext"] + XGETTEXT_FLAGS + [
+    desktop_src = os.path.join(ROOT, "apps", "desktop", "src")
+    cmd = [
+        "xgettext",
+        "--language=JavaScript",
+        "--from-code=UTF-8",
+        "--add-comments=TRANSLATORS",
         "--package-name=ilutex",
         "--output=" + dest,
     ]
     sources = sorted(
-        os.path.join(ROOT, "gui", name)
-        for name in os.listdir(os.path.join(ROOT, "gui"))
-        if name.endswith(".py")
+        os.path.join(desktop_src, name)
+        for name in os.listdir(desktop_src)
+        if name.endswith(".ts")
     )
+    if not sources:
+        print("check-i18n: no hay fuentes TS en apps/desktop/src", file=sys.stderr)
+        return False
     cmd += sources
     try:
         subprocess.run(cmd, check=True, cwd=ROOT)

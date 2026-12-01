@@ -18,10 +18,8 @@
         │                  │ animaciones: solo `ilutex animation` / systemd
         │ state versionado: $XDG_STATE_HOME/ilutex/state
         │ writer.lock: /run/ilutex/writer.lock (flock HID)
-        ▼
-┌──────────────┐   convive hasta corte PR9
-│ gui/ (GTK4)  │   subproceso al CLI (transición)
-└──────────────┘
+        │
+        │ ilutex-gui-tray (ksni) — `ilutex-gui --tray` re-ejecuta sin WebKit
 ```
 
 ## Módulos del núcleo (`crates/ilutex-core/src/`)
@@ -62,8 +60,8 @@ Formato canónico (`SCHEMA_VERSION = 1`) en
 plano `"<hex> <pct>"` y de `kbd-rgb/state`. `parse_state_text` /
 `load_persisted` distinguen ausencia (defaults), corrupción y esquema
 futuro (error; el original se conserva). `save_persisted` usa temporal
-exclusivo `0600` + `rename`. La GUI reutiliza el mismo oráculo en
-`gui/client.py`. Las actualizaciones RMW (brillo, modo) toman un `flock`
+exclusivo `0600` + `rename`. La mesa Tauri lee estado vía `ilutex::api`.
+Las actualizaciones RMW (brillo, modo) toman un `flock`
 breve sobre `state.lock` (no se mantiene durante el bucle de animación).
 El id de ejecución vive en `$XDG_RUNTIME_DIR/ilutex/animation.run`
 para que una limpieza obsoleta no pise un `off` nuevo. `load_state` /
@@ -110,45 +108,17 @@ animación: una sola escritora, nunca "teclado loco".
 `std::error::Error` + `From<io::Error>`: `Usage` termina en `usage()`
 (exit 2) y el resto en `{BIN}: {e}` (exit 1).
 
-## GUI (`gui/`)
+## Mesa Tauri (`apps/desktop/`)
 
-Mesa de luz de una columna: hero light-stage (`DrawingArea` con bloom según
-`scale(base, pct)`; previsualiza breathe 4 s / rainbow en local con
-matemática duplicada respecto a `animation.rs`, ver ADR 9 en
-[`docs/architecture/decisions/DECISIONS.md`](docs/architecture/decisions/DECISIONS.md)), filtros
-circulares + tono propio, intensidad con slider continuo 0–100, movimiento
-Fijar/Respirar/Arcoíris, estado vivo (pidfile + `info --json`, leído una vez
-y cacheado). El estado se sigue con `Gio.FileMonitor` sobre el state file
-(nunca un subproceso por segundo); las operaciones con diálogos (udev/pkexec)
-corren en hilos worker con `GLib.idle_add`. Habla con el hardware solo vía
-subproceso al CLI.
+Ventana WebKit + TypeScript/Vite; comandos Tauri enlazan `ilutex::api` en
+proceso (ADR 15). Animaciones solo vía binario `ilutex` / systemd.
+Preferencias en `~/.config/ilutex/settings.json` (migración única desde
+GSettings/ficheros legacy). i18n de la mesa en `apps/desktop/src/i18n.ts`
+con catálogos `po/*.po` (ADR 14).
 
-La bandeja (`--tray`) es un proceso aparte (GTK3 + StatusNotifierItem vía
-`gi.repository.Gio`, menú Gtk3; Ayatana es opcional y no se usa): menú con
-slider de brillo, predefinidos de color, submenú de animaciones con modo
-activo marcado, Restaurar/Preferencias/Acerca de/Salir; sincroniza su estado
-leyendo state/pidfile cada 2 s y lanza la ventana como subproceso trackeado
-que mata y reaped al salir. Sin bus de sesión o sin host SNI se lanza
-`TrayUnavailable` y `ilutex-gui --tray` abre la ventana. El cierre es limpio
-(sin `os._exit`), así `client.stop()` siempre se ejecuta.
-
-La GUI tiene suite de tests unitarios en `gui/tests/` (cliente con binario
-fake, colores, tema, i18n, helpers de bandeja, control D-Bus) y
-`gui/compat.py` detecta la
-distribución (`/etc/os-release`) para sugerir el comando de instalación de
-las dependencias en cada familia de paquetes (apt/pacman/dnf/zypper).
-
-La bandeja manda la ventana por D-Bus: la interfaz
-`org.alexendros.ilutex.Control` (`Toggle`/`Present`/`Quit`, ver
-`CONTROL_XML`) la registra la ventana hija y `gui/main.py` la despacha con
-`GLib.idle_add` para no tocar GTK desde el bus. Solo la instancia
-`--tray-child` acepta control remoto. La suite arranca un bus de sesión
-privado para cubrir el contrato, el despacho y la llamada entre procesos.
-
-La i18n de la GUI es gettext con **msgids en inglés** (`po/ilutex.pot`)
-y catálogos `po/es.po` y `po/en.po`; `gui/i18n.py` resuelve el idioma y
-compila a `gui/locale/<idioma>/LC_MESSAGES/` con `make i18n` (no se
-versionan los `.mo`). El CLI Rust no se traduce (ADR 14).
+Bandeja: `crates/ilutex-tray` (`ilutex-gui-tray`, ksni + Ayatana). El
+lanzador `ilutex-gui --tray` re-ejecuta el binario de bandeja sin WebKit
+residente.
 
 ## Flujos
 

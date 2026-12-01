@@ -2,10 +2,10 @@
 
 Checklist ejecutable (en orden; la fachada es `make validate`):
 
-- [ ] `make lint` — fmt, clippy `--all-targets -D warnings`, rustdoc, `py_compile` de `gui/*.py`
-- [ ] `make test` — `cargo test -- --test-threads=1` (43 tests; los de pid usan `XDG_RUNTIME_DIR` temporal)
-- [ ] `make i18n` — regenera `po/ilutex.pot` y compila los `.mo` en `gui/locale/` (los tests de i18n los necesitan)
-- [ ] `python3 -m unittest discover -s gui/tests` — tests de la GUI (sin display ni hardware; el control D-Bus necesita `python3-gi` y `dbus-daemon`). En el job `quality` van con `ILUTEX_REQUIRE_GUI_SUITE=1` + `ILUTEX_GUI_TESTS=1` + `xvfb-run` (GTK4/Adw); sin el flag de suite `test_window_init` se omite (smoke no lo exige)
+- [ ] `make lint` — fmt, clippy `--all-targets -D warnings`, rustdoc, `py_compile` de `scripts/*.py`
+- [ ] `make test` — `cargo test -- --test-threads=1` (núcleo + mesa Tauri + bandeja)
+- [ ] `make i18n` — regenera `po/ilutex.pot` desde `apps/desktop/src/*.ts` y compila `.mo` opcionales en `apps/desktop/locale/`
+- [ ] `(cd apps/desktop && pnpm build)` — front de la mesa antes de `cargo build -p ilutex-desktop`
 - [ ] `make check-i18n` — coherencia `.pot`/`.po` y sin cadenas sin traducir
 - [ ] `make smoke` — `./scripts/smoke.sh` (binario + GUI + packaging + tests unitarios)
 - [ ] `./scripts/install.sh` — orquesta CLI (udev/sudo) + GUI; `--release <tag>` descarga y verifica artefactos

@@ -40,7 +40,7 @@ jobs:
       - name: Versión actual (Cargo.toml)
         if: ${{ env.RELEASE_PAT != '' }}
         id: current
-        run: echo "version=$(grep -m1 '^version' Cargo.toml | sed -E 's/.*\"([^\"]+)\".*/\1/')" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(grep -m1 '^version' crates/ilutex-cli/Cargo.toml | sed -E 's/.*\"([^\"]+)\".*/\1/')" >> "$GITHUB_OUTPUT"
 
       - name: Instala git-cliff
         if: ${{ env.RELEASE_PAT != '' }}
@@ -72,17 +72,26 @@ jobs:
           NEW="${{ steps.cliff.outputs.version }}"
           OLD="${{ steps.current.outputs.version }}"
           echo "bump: $OLD -> $NEW"
-          sed -i "s/^version = \"$OLD\"/version = \"$NEW\"/" Cargo.toml
-          # Mantener Cargo.lock alineado con Cargo.toml (H-01 / H-35).
-          cargo update -p ilutex
-          sed -i "s/^__version__ = \".*\"/__version__ = \"$NEW\"/" gui/__init__.py
+          for manifest in \
+            crates/ilutex-cli/Cargo.toml \
+            crates/ilutex-core/Cargo.toml \
+            crates/ilutex-tray/Cargo.toml \
+            apps/desktop/src-tauri/Cargo.toml; do
+            sed -i "s/^version = \"$OLD\"/version = \"$NEW\"/" "$manifest"
+          done
+          cargo update -p ilutex -p ilutex-core -p ilutex-desktop -p ilutex-tray
           sed -i "s/^pkgver=.*/pkgver=$NEW/" packaging/aur/PKGBUILD
           if [ -f npm/package.json ]; then
             sed -i "s/\"version\": \"$OLD\"/\"version\": \"$NEW\"/" npm/package.json || true
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Cargo.toml Cargo.lock gui/__init__.py packaging/aur/PKGBUILD
+          git add Cargo.lock \
+            crates/ilutex-cli/Cargo.toml \
+            crates/ilutex-core/Cargo.toml \
+            crates/ilutex-tray/Cargo.toml \
+            apps/desktop/src-tauri/Cargo.toml \
+            packaging/aur/PKGBUILD
           git add npm/package.json 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "sin cambios: el release ya está en camino"
