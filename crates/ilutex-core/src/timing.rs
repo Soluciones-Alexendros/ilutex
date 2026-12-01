@@ -45,4 +45,20 @@ mod tests {
         assert_eq!(measure("test", || 7), 7);
         assert_eq!(measure_result::<i32, ()>("test_ok", || Ok(3)).unwrap(), 3);
     }
+
+    #[test]
+    fn measure_con_sonda_activa_emite_y_devuelve() {
+        let mut env = crate::EnvGuard::lock();
+        env.set("ILUTEX_TIMING", "1");
+        assert!(enabled());
+        assert_eq!(measure("probe", || 9), 9);
+        assert_eq!(
+            measure_result::<i32, &str>("probe_ok", || Ok(4)).unwrap(),
+            4
+        );
+        assert_eq!(
+            measure_result::<i32, &str>("probe_err", || Err("x")).unwrap_err(),
+            "x"
+        );
+    }
 }
