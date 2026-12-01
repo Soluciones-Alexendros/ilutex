@@ -1,6 +1,9 @@
 //! Mesa de luz Tauri 2: núcleo en proceso + animaciones solo vía CLI.
 
+mod autostart;
 mod cli_spawn;
+mod permissions;
+mod prefs;
 
 use std::sync::{Arc, Mutex};
 
@@ -29,6 +32,26 @@ impl StatusDto {
     }
 }
 
+/// Preferencias expuestas a la UI.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct PrefsDto {
+    pub theme: String,
+    pub effects: bool,
+    pub restore_on_login: bool,
+    pub autostart: bool,
+}
+
+impl From<prefs::Prefs> for PrefsDto {
+    fn from(p: prefs::Prefs) -> Self {
+        Self {
+            theme: p.theme,
+            effects: p.effects,
+            restore_on_login: p.restore_on_login,
+            autostart: autostart::is_enabled(),
+        }
+    }
+}
+
 /// Contrato de persistencia / hardware tras un trait.
 pub trait Backend: Send + Sync {
     fn name(&self) -> &'static str;
@@ -44,12 +67,12 @@ impl Backend for RealBackend {
     }
 
     fn set_color(&self, rgb: Rgb) -> Result<(), String> {
-        api::set_color(rgb).map_err(|e| e.to_string())
+        api::set_color(rgb).map_err(|e| permissions::explain_error(&e.to_string()))
     }
 
     fn status(&self) -> Result<StatusDto, String> {
         api::status()
-            .map_err(|e| e.to_string())
+            .map_err(|e| permissions::explain_error(&e.to_string()))
             .map(|s| StatusDto::from_persisted(s, self.name()))
     }
 }
@@ -104,6 +127,10 @@ fn backend_from_env() -> Arc<dyn Backend> {
 
 struct BackendHandle(Arc<dyn Backend>);
 
+fn map_cli_err(r: Result<(), String>) -> Result<(), String> {
+    r.map_err(|e| permissions::explain_error(&e))
+}
+
 #[tauri::command]
 async fn set_color(hex: String, handle: State<'_, BackendHandle>) -> Result<(), String> {
     let backend = handle.0.clone();
@@ -141,65 +168,86 @@ async fn preview_scaled(hex: String, brightness: u32) -> Result<RgbDto, String> 
 }
 
 #[tauri::command]
+async fn get_prefs() -> Result<PrefsDto, String> {
+    tauri::async_runtime::spawn_blocking(|| Ok(PrefsDto::from(prefs::load())))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn set_prefs(dto: PrefsDto) -> Result<PrefsDto, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut p = prefs::load();
+        p.theme = prefs::normalize_theme(&dto.theme);
+        p.effects = dto.effects;
+        p.restore_on_login = dto.restore_on_login;
+        prefs::save(&p).map_err(|e| e.to_string())?;
+        autostart::set_enabled(dto.autostart)?;
+        Ok(PrefsDto::from(p))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn permission_help() -> String {
+    permissions::permission_help()
+}
+
+#[tauri::command]
 async fn set_brightness(pct: u32) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || cli_spawn::brightness(pct))
+    tauri::async_runtime::spawn_blocking(move || map_cli_err(cli_spawn::brightness(pct)))
         .await
         .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 async fn run_animation(mode: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || cli_spawn::animation_mode(&mode))
+    tauri::async_runtime::spawn_blocking(move || map_cli_err(cli_spawn::animation_mode(&mode)))
         .await
         .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 async fn stop_animation() -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(cli_spawn::stop)
+    tauri::async_runtime::spawn_blocking(|| map_cli_err(cli_spawn::stop()))
         .await
         .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 async fn restore_color() -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(cli_spawn::restore)
+    tauri::async_runtime::spawn_blocking(|| map_cli_err(cli_spawn::restore()))
         .await
         .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 async fn power_off() -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(cli_spawn::off)
+    tauri::async_runtime::spawn_blocking(|| map_cli_err(cli_spawn::off()))
         .await
         .map_err(|e| e.to_string())?
 }
 
-fn tray_mode_requested() -> bool {
-    std::env::args().any(|a| a == "--tray")
-}
-
-/// Modo bandeja: sin webview residente hasta integrar libayatana (D3).
-fn run_tray_stub() {
-    eprintln!(
-        "ilutex-gui --tray: proceso residente sin ventana (menú SNI libayatana: siguiente iteración)"
-    );
-    std::process::exit(0);
-}
-
 /// Arranca la aplicación Tauri.
 pub fn run() {
-    if tray_mode_requested() {
-        run_tray_stub();
-        return;
-    }
     let backend = backend_from_env();
+    let prefs = prefs::load();
     tauri::Builder::default()
         .manage(BackendHandle(backend))
+        .setup(move |_app| {
+            if prefs.restore_on_login && std::env::var("ILUTEX_BACKEND").as_deref() != Ok("mock") {
+                let _ = cli_spawn::restore();
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             set_color,
             get_status,
             preview_scaled,
+            get_prefs,
+            set_prefs,
+            permission_help,
             set_brightness,
             run_animation,
             stop_animation,

@@ -1,0 +1,21 @@
+[package]
+name = "ilutex-tray"
+version = "4.0.0"
+edition.workspace = true
+rust-version = "1.92"
+description = "Bandeja iLutex (SNI/DBus) sin WebKit"
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[[bin]]
+name = "ilutex-gui-tray"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+ksni = { version = "0.3", features = ["ayatana"] }
+tokio = { version = "1", features = ["macros"] }
+futures-util = { version = "0.3", default-features = false }

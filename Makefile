@@ -9,11 +9,11 @@ XGETTEXT_FLAGS := --language=Python --keyword=_ --keyword=N_ --from-code=UTF-8 \
 
 ##@ Calidad
 
-lint: ## fmt, clippy, rustdoc y py_compile
+lint: ## fmt, clippy, rustdoc y py_compile scripts
 	$(CARGO) fmt --check
 	$(CARGO) clippy --all-targets -- -D warnings
 	RUSTDOCFLAGS="-D warnings" $(CARGO) doc --no-deps
-	python3 -m py_compile gui/*.py
+	python3 -m py_compile scripts/*.py
 
 test: ## Tests unitarios (hilos 1: pidfile)
 	$(CARGO) test -- --test-threads=1
@@ -32,13 +32,13 @@ check-installed: ## Compara Cargo.toml con binarios/unidades/desktop instalados
 
 validate: lint test smoke check-version check-installed ## Fachada local = quality + test + smoke + version + installed
 
-i18n: ## Regenera po/ilutex.pot y compila los .mo en gui/locale
-	xgettext $(XGETTEXT_FLAGS) --output=po/ilutex.pot gui/*.py
+i18n: ## Regenera po/ilutex.pot (referencia) desde la mesa TS
+	xgettext $(XGETTEXT_FLAGS) --output=po/ilutex.pot apps/desktop/src/*.ts
 	msgmerge --quiet --update --backup=none po/es.po po/ilutex.pot
 	msgmerge --quiet --update --backup=none po/en.po po/ilutex.pot
 	@for po in $(PO_FILES); do \
 	  lang=$$(basename "$$po" .po); \
-	  dst="gui/locale/$$lang/LC_MESSAGES/ilutex.mo"; \
+	  dst="apps/desktop/locale/$$lang/LC_MESSAGES/ilutex.mo"; \
 	  mkdir -p "$$(dirname "$$dst")"; \
 	  msgfmt -c -o "$$dst" "$$po" && echo "    $$lang -> $$dst"; \
 	done

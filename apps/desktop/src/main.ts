@@ -111,7 +111,54 @@ function wireActions() {
   });
 }
 
+type PrefsDto = {
+  theme: string;
+  effects: boolean;
+  restore_on_login: boolean;
+  autostart: boolean;
+};
+
+function applyTheme(theme: string) {
+  document.documentElement.dataset.theme =
+    theme === "light" || theme === "dark" ? theme : "";
+}
+
+async function loadPrefs() {
+  const p = await invoke<PrefsDto>("get_prefs");
+  applyTheme(p.theme);
+  (document.getElementById("pref-effects") as HTMLInputElement).checked = p.effects;
+  (document.getElementById("pref-restore") as HTMLInputElement).checked =
+    p.restore_on_login;
+  (document.getElementById("pref-autostart") as HTMLInputElement).checked = p.autostart;
+  (document.getElementById("pref-theme") as HTMLSelectElement).value = p.theme;
+}
+
+async function savePrefsFromUi() {
+  const dto: PrefsDto = {
+    theme: (document.getElementById("pref-theme") as HTMLSelectElement).value,
+    effects: (document.getElementById("pref-effects") as HTMLInputElement).checked,
+    restore_on_login: (document.getElementById("pref-restore") as HTMLInputElement).checked,
+    autostart: (document.getElementById("pref-autostart") as HTMLInputElement).checked,
+  };
+  const saved = await invoke<PrefsDto>("set_prefs", dto);
+  applyTheme(saved.theme);
+}
+
+function wirePrefs() {
+  ["pref-effects", "pref-restore", "pref-autostart", "pref-theme"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("change", () => {
+      void savePrefsFromUi().catch((e) => showError(String(e)));
+    });
+  });
+  document.getElementById("btn-perm-help")?.addEventListener("click", () => {
+    void invoke<string>("permission_help").then((text) => showError(text));
+  });
+}
+
 applyI18n(document);
 wireSwatches();
 wireActions();
-void refreshStatus().catch((e) => showError(String(e)));
+wirePrefs();
+void loadPrefs()
+  .then(() => refreshStatus())
+  .catch((e) => showError(String(e)));

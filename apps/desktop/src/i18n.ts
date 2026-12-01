@@ -1,4 +1,6 @@
-type Locale = "en" | "es";
+export const SUPPORTED_LOCALES = { "en": true, "es": true } as const;
+
+type Locale = keyof typeof SUPPORTED_LOCALES;
 
 const MESSAGES: Record<Locale, Record<string, string>> = {
   en: {
@@ -12,6 +14,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     Backend: "Backend",
     Mode: "Mode",
     Power: "Power",
+    Preferences: "Preferences",
+    Effects: "Stage effects",
+    RestoreOnLogin: "Restore color on login",
+    Autostart: "Launch tray at login",
+    Theme: "Theme",
+    PermHelp: "Permission help",
   },
   es: {
     Brightness: "Brillo",
@@ -24,6 +32,12 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     Backend: "Backend",
     Mode: "Modo",
     Power: "Encendido",
+    Preferences: "Preferencias",
+    Effects: "Efectos en la vista previa",
+    RestoreOnLogin: "Restaurar color al iniciar sesión",
+    Autostart: "Abrir bandeja al iniciar sesión",
+    Theme: "Tema",
+    PermHelp: "Ayuda de permisos",
   },
 };
 

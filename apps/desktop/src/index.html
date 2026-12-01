@@ -24,6 +24,32 @@
         <h2 id="presets-label" data-i18n="Presets">Presets</h2>
         <div id="swatch-grid" class="swatch-grid"></div>
       </section>
+      <section class="prefs" aria-labelledby="prefs-label">
+        <h2 id="prefs-label" data-i18n="Preferences">Preferences</h2>
+        <label
+          ><input type="checkbox" id="pref-effects" checked />
+          <span data-i18n="Effects">Stage effects</span></label
+        >
+        <label
+          ><input type="checkbox" id="pref-restore" checked />
+          <span data-i18n="RestoreOnLogin">Restore color on login</span></label
+        >
+        <label
+          ><input type="checkbox" id="pref-autostart" />
+          <span data-i18n="Autostart">Launch tray at login</span></label
+        >
+        <label for="pref-theme"
+          ><span data-i18n="Theme">Theme</span>
+          <select id="pref-theme">
+            <option value="system">system</option>
+            <option value="light">light</option>
+            <option value="dark">dark</option>
+          </select></label
+        >
+        <button type="button" id="btn-perm-help" data-i18n="PermHelp">
+          Permission help
+        </button>
+      </section>
       <section class="actions" aria-label="Actions">
         <button type="button" id="btn-fix" data-i18n="Fix">Fix</button>
         <button type="button" id="btn-breathe" data-i18n="Breathe">Breathe</button>

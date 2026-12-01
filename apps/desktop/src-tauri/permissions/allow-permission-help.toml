@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-permission-help"
+description = "Permite permission_help"
+commands.allow = ["permission_help"]

@@ -11,6 +11,9 @@
     "allow-run-animation",
     "allow-stop-animation",
     "allow-restore-color",
-    "allow-power-off"
+    "allow-power-off",
+    "allow-get-prefs",
+    "allow-set-prefs",
+    "allow-permission-help"
   ]
 }

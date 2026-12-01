@@ -1,6 +1,6 @@
 [package]
 name = "ilutex-core"
-version = "3.1.1"
+version = "4.0.0"
 edition.workspace = true
 rust-version = "1.87"
 description = "iLutex — núcleo HID LampArray (sin dependencias de producción)"

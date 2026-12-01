@@ -3,7 +3,7 @@
 
 Comprueba que cada `po/*.po` cubra exactamente los msgid de
 `po/ilutex.pot`, que ninguno quede sin traducir ni marcado `fuzzy`, que no
-haya msgid duplicados y que el idioma esté declarado en `gui/i18n.py`.
+haya msgid duplicados y que el idioma esté declarado en `apps/desktop/src/i18n.ts`.
 
 Uso: `python3 scripts/check-i18n.py [--extract]`
 
@@ -21,7 +21,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POT = os.path.join(ROOT, "po", "ilutex.pot")
 PO_DIR = os.path.join(ROOT, "po")
-I18N_PY = os.path.join(ROOT, "gui", "i18n.py")
+I18N_PY = os.path.join(ROOT, "apps", "desktop", "src", "i18n.ts")
 
 XGETTEXT_FLAGS = [
     "--language=Python",
@@ -140,7 +140,7 @@ def main(argv):
         fallos.append(f"{os.path.relpath(POT, ROOT)}: msgid duplicados {sorted(duplicados)}")
 
     if not locales:
-        fallos.append("gui/i18n.py: no se pudo leer SUPPORTED_LOCALES")
+        fallos.append("apps/desktop/src/i18n.ts: no se pudo leer SUPPORTED_LOCALES")
 
     po_files = sorted(name for name in os.listdir(PO_DIR) if name.endswith(".po"))
     if not po_files:
