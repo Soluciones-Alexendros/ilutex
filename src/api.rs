@@ -51,11 +51,11 @@ pub fn status() -> io::Result<Status> {
 /// # Errors
 ///
 /// Los mismos fallos de I/O, candado o animación viva que el comando `set`.
-pub fn set_color(c: Rgb) -> io::Result<()> {
+pub fn set_color(rgb: Rgb) -> io::Result<()> {
     require_writer_clear()?;
     let (_, pct) = state::load_state()?;
     with_hid_write(|| {
-        state::apply(&mut lamp::Lamp::open()?, c, pct)?;
+        state::apply(&mut lamp::Lamp::open()?, rgb, pct)?;
         Ok(())
     })
 }
@@ -89,6 +89,18 @@ mod tests {
     use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     use std::path::PathBuf;
 
+    fn tmp_dir_with_valid_state(label: &str) -> PathBuf {
+        let tmp = PathBuf::from(format!("/tmp/ilutex-api-{label}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(tmp.join("ilutex")).unwrap();
+        fs::write(
+            tmp.join("ilutex/state"),
+            include_str!("../testdata/state/valid_v1.state"),
+        )
+        .unwrap();
+        tmp
+    }
+
     #[test]
     fn parse_color_hex_y_rechazo() {
         assert_eq!(parse_color("aabbcc").unwrap(), (170, 187, 204));
@@ -99,14 +111,7 @@ mod tests {
     #[test]
     fn status_lee_estado_persistido_sin_hid() {
         let mut env = crate::EnvGuard::lock();
-        let tmp = PathBuf::from(format!("/tmp/ilutex-api-status-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&tmp);
-        fs::create_dir_all(tmp.join("ilutex")).unwrap();
-        fs::write(
-            tmp.join("ilutex/state"),
-            include_str!("../testdata/state/valid_v1.state"),
-        )
-        .unwrap();
+        let tmp = tmp_dir_with_valid_state("status");
         env.set("XDG_STATE_HOME", &tmp);
         let s = status().unwrap();
         assert_eq!(s.base_hex, "ff7800");
@@ -119,16 +124,9 @@ mod tests {
     #[test]
     fn set_color_recorre_fachada_hasta_fallo_de_dispositivo() {
         let mut env = crate::EnvGuard::lock();
-        let state_tmp = PathBuf::from(format!("/tmp/ilutex-api-set-{}", std::process::id()));
+        let state_tmp = tmp_dir_with_valid_state("set");
         let lock_dir = PathBuf::from(format!("/tmp/ilutex-api-lock-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&state_tmp);
         let _ = fs::remove_dir_all(&lock_dir);
-        fs::create_dir_all(state_tmp.join("ilutex")).unwrap();
-        fs::write(
-            state_tmp.join("ilutex/state"),
-            include_str!("../testdata/state/valid_v1.state"),
-        )
-        .unwrap();
         fs::create_dir_all(&lock_dir).unwrap();
         let lock_path = lock_dir.join("writer.lock");
         let file = fs::OpenOptions::new()
