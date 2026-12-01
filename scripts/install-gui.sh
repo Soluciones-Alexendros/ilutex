@@ -16,8 +16,14 @@ SCHEMA_DST="${HOME}/.local/share/glib-2.0/schemas"
 GUI_BIN="${ILUTEX_TREE}/target/release/ilutex-gui"
 TRAY_BIN="${ILUTEX_TREE}/target/release/ilutex-gui-tray"
 
-if [ ! -x "$GUI_BIN" ]; then
-  echo "==> ilutex: compilando mesa Tauri (release)" >&2
+if [ -n "${ILUTEX_RELEASE_DIR:-}" ]; then
+  if [ ! -x "$GUI_BIN" ] || [ ! -x "$TRAY_BIN" ]; then
+    echo "error: la release no trae ilutex-gui e ilutex-gui-tray" >&2
+    exit 1
+  fi
+else
+  # Siempre con el feature: un binario previo sin él abre devUrl y no sirve.
+  echo "==> ilutex: compilando mesa Tauri (release, front embebido)" >&2
   (cd "${ILUTEX_TREE}/apps/desktop" && pnpm install --frozen-lockfile && pnpm build)
   cargo build -p ilutex-desktop -p ilutex-tray --manifest-path "${ILUTEX_TREE}/Cargo.toml" --release \
     --features ilutex-desktop/custom-protocol

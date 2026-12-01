@@ -63,7 +63,7 @@ cd ilutex && git add PKGBUILD .SRCINFO && git commit -m "ilutex <versión>-1" &&
   `gtk4`, `libadwaita`, `libayatana-appindicator` (solo necesarias para el
   panel gráfico; el CLI funciona sin ellas; `libayatana-appindicator` solo
   para el indicador de bandeja).
-- Compilación aislada con `cargo build --release --locked` (sin red extra)
+- Compilación aislada con `cargo build --release --locked --features ilutex-desktop/custom-protocol` (sin red extra; el feature embebe el front)
   más `msgfmt` (`gettext`, en `makedepends`) para compilar los catálogos
   (`/usr/share/locale/{es,en}/LC_MESSAGES/ilutex.mo`); el schema GSettings va
   a `/usr/share/glib-2.0/schemas/` y lo recompilan los hooks de
