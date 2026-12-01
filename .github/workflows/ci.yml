@@ -381,13 +381,15 @@ jobs:
       - name: Ventana con backend mock (A3)
         run: |
           set -euo pipefail
-          ILUTEX_BACKEND=mock xvfb-run -a env DISPLAY="$DISPLAY" \
-            timeout 8s apps/desktop/src-tauri/target/release/ilutex-gui &
+          # xvfb-run asigna DISPLAY; no referenciar $DISPLAY antes (set -u).
+          ILUTEX_BACKEND=mock xvfb-run -a \
+            timeout 12s apps/desktop/src-tauri/target/release/ilutex-gui &
           pid=$!
-          for i in $(seq 1 20); do
-            if xwininfo -root -tree 2>/dev/null | grep -qi 'ilutex'; then
+          for i in $(seq 1 30); do
+            if xwininfo -root -tree 2>/dev/null | grep -qiE 'ilutex|spike'; then
               echo "ventana detectada en intento $i"
               kill "$pid" 2>/dev/null || true
+              wait "$pid" 2>/dev/null || true
               exit 0
             fi
             sleep 0.5

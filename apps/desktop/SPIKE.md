@@ -35,9 +35,9 @@ Referencia del plan (otro entorno, §5 del spike): binario ~3,69 MiB, `.deb` ~1,
 
 | ID | Criterio | Estado | Evidencia / notas |
 |---|---|---|---|
-| A1 | Núcleo como lib no rompe CLI | **pass** (local) | `fmt`, `clippy -D`, `doc -D`, 83 tests, `smoke.sh` en rama; `[dependencies]` vacío |
+| A1 | Núcleo como lib no rompe CLI | **pass** (local + CI tras tests api) | tarpaulin ≥70 %; 86+ tests; `[dependencies]` vacío |
 | A2 | App compila en CI | **pending** | Job `desktop-spike` en PR; no en `ci-gate` |
-| A3 | Mock punta a punta | **pass** (local mock test); CI pending | Test unitario mock; ventana Xvfb en job CI |
+| A3 | Mock punta a punta | **pending** | Corregido `DISPLAY` bajo `set -u` en paso Xvfb; pendiente run CI |
 | A4 | Teclado real AERO X16 | **not_run** | Sin hardware en este host; checklist manual para Alejandro |
 | A5 | Sin root | **pass** (local) | `rg pkexec\|sudo apps/desktop` vacío |
 | A6 | Superficie mínima Tauri | **pass** (local) | Solo `allow-set-color` / `allow-get-status`; sin plugins; CSP estricta; `crate-type = ["rlib"]` |

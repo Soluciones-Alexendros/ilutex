@@ -81,3 +81,70 @@ fn with_hid_write(op: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
     }
     op()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    use std::path::PathBuf;
+
+    #[test]
+    fn parse_color_hex_y_rechazo() {
+        assert_eq!(parse_color("aabbcc").unwrap(), (170, 187, 204));
+        assert_eq!(parse_color("#aabbcc").unwrap(), (170, 187, 204));
+        assert!(parse_color("zzzzzz").is_err());
+    }
+
+    #[test]
+    fn status_lee_estado_persistido_sin_hid() {
+        let mut env = crate::EnvGuard::lock();
+        let tmp = PathBuf::from(format!("/tmp/ilutex-api-status-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(tmp.join("ilutex")).unwrap();
+        fs::write(
+            tmp.join("ilutex/state"),
+            include_str!("../testdata/state/valid_v1.state"),
+        )
+        .unwrap();
+        env.set("XDG_STATE_HOME", &tmp);
+        let s = status().unwrap();
+        assert_eq!(s.base_hex, "ff7800");
+        assert_eq!(s.brightness, 60);
+        assert_eq!(s.power, "on");
+        assert_eq!(s.mode, "fijar");
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn set_color_recorre_fachada_hasta_fallo_de_dispositivo() {
+        let mut env = crate::EnvGuard::lock();
+        let state_tmp = PathBuf::from(format!("/tmp/ilutex-api-set-{}", std::process::id()));
+        let lock_dir = PathBuf::from(format!("/tmp/ilutex-api-lock-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&state_tmp);
+        let _ = fs::remove_dir_all(&lock_dir);
+        fs::create_dir_all(state_tmp.join("ilutex")).unwrap();
+        fs::write(
+            state_tmp.join("ilutex/state"),
+            include_str!("../testdata/state/valid_v1.state"),
+        )
+        .unwrap();
+        fs::create_dir_all(&lock_dir).unwrap();
+        let lock_path = lock_dir.join("writer.lock");
+        let file = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .mode(0o660)
+            .open(&lock_path)
+            .unwrap();
+        file.set_permissions(fs::Permissions::from_mode(0o660))
+            .unwrap();
+        env.set("XDG_STATE_HOME", &state_tmp);
+        env.set("ILUTEX_WRITER_LOCK", &lock_path);
+        assert!(set_color((0, 255, 0)).is_err());
+        let _ = fs::remove_dir_all(&state_tmp);
+        let _ = fs::remove_dir_all(&lock_dir);
+    }
+}
