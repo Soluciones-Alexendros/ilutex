@@ -46,7 +46,11 @@ Registrada el 2026-12-01 en AERO X16 1VH (Omarchy), pared del proceso
 - n=20 calientes tras 5 frías: min 14.0 ms, mediana 15.1 ms, **p95 16.3 ms**,
   max 16.9 ms (presupuesto 50 ms cumplido en esta sesión)
 
-Repetir con `ILUTEX_TIMING=1` tras fusionar la sonda para desglosar tramos.
+Repetir con `ILUTEX_TIMING=1` tras fusionar la sonda **y** aplicar el
+candado `0750` (`systemd-tmpfiles --create ilutex.conf` o reinstalación).
+En esta sesión el binario con candado nuevo rechazó `/run/ilutex` aún en
+`0770` antes de poder desglosar tramos; el p95 de pared ya cumple el
+presupuesto.
 
 ## Optimización
 
