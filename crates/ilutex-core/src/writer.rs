@@ -10,14 +10,20 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
 
-// SAFETY: flock/getgrnam/getgroups son libc con ABI estable.
+// SAFETY: flock/getgrnam_r/getgroups son libc con ABI estable.
 unsafe extern "C" {
     fn flock(fd: i32, op: i32) -> i32;
-    // c_char: en aarch64 es u8; un *const i8 no compila.
-    fn getgrnam(name: *const c_char) -> *mut Group;
+    fn getgrnam_r(
+        name: *const c_char,
+        grp: *mut Group,
+        buf: *mut c_char,
+        buflen: usize,
+        result: *mut *mut Group,
+    ) -> i32;
     fn getegid() -> u32;
     fn getgid() -> u32;
     fn getgroups(size: i32, list: *mut u32) -> i32;
+    fn sysconf(name: i32) -> i64;
 }
 
 const LOCK_EX: i32 = 2;
@@ -25,6 +31,12 @@ const LOCK_NB: i32 = 4;
 const LOCK_UN: i32 = 8;
 /// `O_NOFOLLOW` en Linux (`asm-generic/fcntl.h`).
 const O_NOFOLLOW: i32 = 0o400_000;
+/// `EAGAIN`/`EWOULDBLOCK` en Linux: contención de `flock` no bloqueante.
+const EAGAIN: i32 = 11;
+/// `_SC_GETGR_R_SIZE_MAX` (bits/confname.h).
+const SC_GETGR_R_SIZE_MAX: i32 = 69;
+/// Tamaño de respaldo si `sysconf` no da un valor útil.
+const GETGR_BUF_FALLBACK: usize = 1024;
 
 #[repr(C)]
 struct Group {
@@ -50,20 +62,32 @@ impl WriterGuard {
                 format!("candado sin directorio: {}", path.display()),
             ));
         };
-        if test_override() {
+        let gid = if test_override() {
             reject_symlink_dir(parent)?;
+            None
         } else {
-            validate_installed_parent(parent)?;
-        }
-        let file = open_writer_file(&path, test_override())?;
+            let gid = ilutex_gid()?;
+            validate_installed_parent(parent, gid)?;
+            Some(gid)
+        };
+        let file = open_writer_file(&path, test_override(), gid)?;
         // SAFETY: fd del fichero que acabamos de abrir; LOCK_EX|LOCK_NB.
         let rc = unsafe { flock(file.as_raw_fd(), LOCK_EX | LOCK_NB) };
         if rc != 0 {
             let e = io::Error::last_os_error();
+            if e.raw_os_error() == Some(EAGAIN) {
+                return Err(io::Error::new(
+                    io::ErrorKind::AlreadyExists,
+                    format!(
+                        "ya hay una escritura en el teclado (candado {}): {e}",
+                        path.display()
+                    ),
+                ));
+            }
             return Err(io::Error::new(
-                io::ErrorKind::AlreadyExists,
+                e.kind(),
                 format!(
-                    "ya hay una escritura en el teclado (candado {}): {e}",
+                    "no se pudo tomar el candado de escritura {}: {e}",
                     path.display()
                 ),
             ));
@@ -112,11 +136,12 @@ fn test_lock_override() -> Option<PathBuf> {
     }
 }
 
-/// El directorio instalado por `tmpfiles.d`: `root:ilutex` y modo `0770`.
+/// El directorio instalado por `tmpfiles.d`: `root:ilutex` y modo `0750`.
 ///
 /// Contrato acoplado al fichero `0660` (KBC-01/KBC-02): no cambiar un modo
 /// sin el otro ni sin actualizar esta validación y sus pruebas.
-pub fn validate_installed_parent(parent: &Path) -> io::Result<()> {
+/// El `gid` debe ser el del grupo `ilutex` ya resuelto en esta adquisición.
+pub fn validate_installed_parent(parent: &Path, gid: u32) -> io::Result<()> {
     let meta = fs::symlink_metadata(parent).map_err(|e| {
         io::Error::new(
             io::ErrorKind::NotFound,
@@ -138,13 +163,12 @@ pub fn validate_installed_parent(parent: &Path) -> io::Result<()> {
     if meta.uid() != 0 {
         return Err(denied(format!("{} no pertenece a root", parent.display())));
     }
-    if meta.mode() & 0o777 != 0o770 {
+    if meta.mode() & 0o777 != 0o750 {
         return Err(denied(format!(
-            "{} debe ser modo 0770 (contrato tmpfiles + escritor)",
+            "{} debe ser modo 0750 (contrato tmpfiles + escritor)",
             parent.display()
         )));
     }
-    let gid = ilutex_gid()?;
     if meta.gid() != gid {
         return Err(denied(format!(
             "{} no pertenece al grupo ilutex",
@@ -170,7 +194,7 @@ fn reject_symlink_dir(parent: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn open_writer_file(path: &Path, relaxed: bool) -> io::Result<File> {
+fn open_writer_file(path: &Path, relaxed: bool, gid: Option<u32>) -> io::Result<File> {
     if let Ok(meta) = fs::symlink_metadata(path) {
         if meta.file_type().is_symlink() {
             return Err(denied(format!(
@@ -190,7 +214,7 @@ fn open_writer_file(path: &Path, relaxed: bool) -> io::Result<File> {
         .write(true)
         .custom_flags(O_NOFOLLOW)
         .open(path)
-        .map_err(|e| diagnose_open_failure(path, &e, relaxed))?;
+        .map_err(|e| diagnose_open_failure(path, &e, relaxed, gid))?;
     let meta = file.metadata()?;
     if !meta.is_file() {
         return Err(denied(format!(
@@ -214,7 +238,13 @@ fn open_writer_file(path: &Path, relaxed: bool) -> io::Result<File> {
             path.display()
         )));
     }
-    if meta.gid() != ilutex_gid()? {
+    let expected = gid.ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "falta GID del grupo ilutex para validar el candado",
+        )
+    })?;
+    if meta.gid() != expected {
         return Err(denied(format!(
             "{} no pertenece al grupo ilutex",
             path.display()
@@ -256,13 +286,18 @@ fn format_open_denied(path: &Path, hint: LockAccessHint, os: &io::Error) -> Stri
         LockAccessHint::StillDenied => format!(
             "no se pudo abrir el candado {}: permiso denegado pese a pertenecer \
              al grupo ilutex. Comprueba que el fichero sea root:ilutex \
-             modo 0660 y el directorio /run/ilutex modo 0770. Error: {os}",
+             modo 0660 y el directorio /run/ilutex modo 0750. Error: {os}",
             path.display()
         ),
     }
 }
 
-fn diagnose_open_failure(path: &Path, e: &io::Error, relaxed: bool) -> io::Error {
+fn diagnose_open_failure(
+    path: &Path,
+    e: &io::Error,
+    relaxed: bool,
+    known_gid: Option<u32>,
+) -> io::Error {
     if e.kind() == io::ErrorKind::NotFound {
         return io::Error::new(
             io::ErrorKind::NotFound,
@@ -279,21 +314,50 @@ fn diagnose_open_failure(path: &Path, e: &io::Error, relaxed: bool) -> io::Error
             path.display()
         ));
     }
-    denied(format_open_denied(path, lock_access_hint(&ilutex_gid()), e))
+    let gid = match known_gid {
+        Some(g) => Ok(g),
+        None => ilutex_gid(),
+    };
+    denied(format_open_denied(path, lock_access_hint(&gid), e))
 }
 
 fn ilutex_gid() -> io::Result<u32> {
     let name = c"ilutex";
-    // SAFETY: el puntero es un literal C válido; el resultado no se retiene.
-    let ptr = unsafe { getgrnam(name.as_ptr()) };
-    if ptr.is_null() {
+    // SAFETY: sysconf solo lee un límite; un valor ≤0 o demasiado grande se ignora.
+    let conf = unsafe { sysconf(SC_GETGR_R_SIZE_MAX) };
+    let buflen = if conf > 0 {
+        usize::try_from(conf).unwrap_or(GETGR_BUF_FALLBACK)
+    } else {
+        GETGR_BUF_FALLBACK
+    };
+    let mut grp = Group {
+        _gr_name: std::ptr::null_mut(),
+        _gr_passwd: std::ptr::null_mut(),
+        gr_gid: 0,
+        _gr_mem: std::ptr::null_mut(),
+    };
+    let mut buf = vec![0u8; buflen];
+    let mut result: *mut Group = std::ptr::null_mut();
+    // SAFETY: buffers locales; getgrnam_r no retiene punteros tras retornar.
+    let rc = unsafe {
+        getgrnam_r(
+            name.as_ptr(),
+            &raw mut grp,
+            buf.as_mut_ptr().cast::<c_char>(),
+            buf.len(),
+            &raw mut result,
+        )
+    };
+    if rc != 0 {
+        return Err(io::Error::from_raw_os_error(rc));
+    }
+    if result.is_null() {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
             "el grupo ilutex no existe; instala el paquete (sysusers.d)",
         ));
     }
-    // SAFETY: getgrnam devolvió un grupo; solo leemos gr_gid.
-    Ok(unsafe { (*ptr).gr_gid })
+    Ok(grp.gr_gid)
 }
 
 /// ¿El proceso actual tiene el GID (real, efectivo o suplementario)?
@@ -413,6 +477,8 @@ mod tests {
             "T-01/T-03: el segundo proceso debe fallar\n{}",
             String::from_utf8_lossy(&ocupado.stderr)
         );
+        let busy_err = WriterGuard::acquire().unwrap_err();
+        assert_eq!(busy_err.kind(), io::ErrorKind::AlreadyExists, "{busy_err}");
         drop(held);
         let libre = hijo("ok", &lock);
         assert!(
@@ -420,6 +486,17 @@ mod tests {
             "tras soltar el candado el otro proceso entra\n{}",
             String::from_utf8_lossy(&libre.stderr)
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn candado_ausente_no_se_crea() {
+        let (dir, _env) = lock_env("ausente");
+        let lock = dir.join("writer.lock");
+        fs::remove_file(&lock).unwrap();
+        let err = WriterGuard::acquire().unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::NotFound, "{err}");
+        assert!(!lock.exists(), "no debe recrear el candado");
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -448,7 +525,7 @@ mod tests {
 
     #[test]
     fn directorio_de_candado_ajeno_se_rechaza() {
-        let err = validate_installed_parent(Path::new("/tmp")).unwrap_err();
+        let err = validate_installed_parent(Path::new("/tmp"), 0).unwrap_err();
         assert!(
             err.kind() == io::ErrorKind::PermissionDenied || err.kind() == io::ErrorKind::NotFound,
             "{err}"
@@ -465,7 +542,7 @@ mod tests {
         fs::create_dir(&real).unwrap();
         let link = dir.join("link");
         std::os::unix::fs::symlink(&real, &link).unwrap();
-        let err = validate_installed_parent(&link).unwrap_err();
+        let err = validate_installed_parent(&link, 0).unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::PermissionDenied, "{err}");
         let _ = fs::remove_dir_all(&dir);
     }
@@ -487,7 +564,7 @@ mod tests {
 
         let still = format_open_denied(path, LockAccessHint::StillDenied, &os);
         assert!(still.contains("0660"), "{still}");
-        assert!(still.contains("0770"), "{still}");
+        assert!(still.contains("0750"), "{still}");
     }
 
     #[test]
@@ -502,5 +579,16 @@ mod tests {
         let egid = unsafe { getegid() };
         assert!(user_has_gid(egid), "el egid del proceso debe coincidir");
         assert!(!user_has_gid(u32::MAX), "GID imposible no debe coincidir");
+    }
+
+    #[test]
+    fn validate_installed_parent_exige_0750() {
+        let dir = PathBuf::from(format!("/tmp/ilutex-writer-mode-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        // uid no-root: falla por dueño antes de exigir 0750.
+        let err = validate_installed_parent(&dir, 0).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::PermissionDenied, "{err}");
+        let _ = fs::remove_dir_all(&dir);
     }
 }

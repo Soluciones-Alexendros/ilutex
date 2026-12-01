@@ -38,7 +38,7 @@ run_root() {
 # Crea el candado en el root offline, sin chown: la propiedad root:ilutex la
 # fija después quien instale el root como root. Funciona sin systemd.
 stage_writer_lock() {
-  install -d -m770 "$stage_root/run/ilutex"
+  install -d -m750 "$stage_root/run/ilutex"
   install -m660 /dev/null "$stage_root/run/ilutex/writer.lock"
 }
 
@@ -112,7 +112,7 @@ install_root_files() {
     fi
   fi
   if [ "$writer_lock_ok" = 1 ]; then
-    echo "==> ilutex: candado instalado (root:ilutex 0660; dir 0770)"
+    echo "==> ilutex: candado instalado (root:ilutex 0660; dir 0750)"
   else
     echo "==> ilutex: candado incompleto; sin él el CLI no escribe" >&2
   fi

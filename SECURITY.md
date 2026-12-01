@@ -48,7 +48,7 @@ Esto **no** afirma certificación ASVS ni auditoría formal contra el estándar.
 
 - Transporte HID (`src/lamp.rs`, `src/protocol.rs`): ioctl `HIDIOC{G,S}FEATURE` con longitud acotada.
 - Instalación udev vía `pkexec` (`gui/client.py`): argv absolutos allowlistados (`/usr/bin/pkexec`, `/usr/bin/install`, `/usr/bin/udevadm`, origen `/usr/lib/udev/rules.d/70-ilutex.rules`, destino `/etc/udev/rules.d/70-ilutex.rules`); sin `sh -c`. El origen solo se instala si su SHA-256 coincide con `UDEV_RULES_SHA256` (misma suma que `packaging/udev/70-ilutex.rules`).
-- Candado de escritura `/run/ilutex/writer.lock` (`root:ilutex` `0660`): el paquete **no** añade usuarios al grupo; la habilitación es explícita (`usermod`).
+- Candado de escritura `/run/ilutex/writer.lock` (`root:ilutex` `0660`, directorio `/run/ilutex` `0750`): el paquete **no** añade usuarios al grupo; la habilitación es explícita (`usermod`). El candado coordina clientes cooperantes del producto; no impide que otro programa con acceso al `hidraw` escriba por su cuenta.
 - Estado en `$XDG_STATE_HOME/ilutex/state` y pidfile en `$XDG_RUNTIME_DIR`.
 - Renovate (`.github/renovate.json`) cubre `cargo` y `github-actions`. No hay Dependabot de version-updates.
 

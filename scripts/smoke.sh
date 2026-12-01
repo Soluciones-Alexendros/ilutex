@@ -190,9 +190,9 @@ for rel in \
   fi
 done
 if [ "$stage_ok" = 1 ] \
-  && [ "$(stat -c '%a' "${stage_dir}/run/ilutex" 2>/dev/null)" = "770" ] \
+  && [ "$(stat -c '%a' "${stage_dir}/run/ilutex" 2>/dev/null)" = "750" ] \
   && [ "$(stat -c '%a' "${stage_dir}/run/ilutex/writer.lock" 2>/dev/null)" = "660" ]; then
-  ok "offline: candado 0770/0660"
+  ok "offline: candado 0750/0660"
 else
   bad "offline: modos del candado"
 fi
