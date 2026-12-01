@@ -16,6 +16,7 @@ mod lamp;
 #[allow(clippy::must_use_candidate)]
 pub mod protocol;
 mod state;
+mod timing;
 mod writer;
 mod xdg;
 

@@ -3,6 +3,8 @@ name: Benchmark
 # Compara benches criterion de camino puro contra la baseline de main.
 # No mide el AERO X16: el presupuesto 50 ms p95 de `ilutex set` es manual
 # (docs/guides/desarrollo.md) y no debe fallar este workflow por hardware.
+# Los benches viven en crates/ilutex-core/benches/; la comparación no es
+# puerta de bloqueo por ruido (solo evidencia / aviso).
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.head.sha || github.sha }}
@@ -35,12 +37,13 @@ jobs:
           BASE_SHA="${{ github.event.pull_request.base.sha }}"
           HEAD_SHA="${{ github.event.pull_request.head.sha }}"
           git checkout --force "$BASE_SHA"
-          if [ -f benches/set_bench.rs ] && [ -f benches/info_bench.rs ]; then
-            cargo bench --locked --bench set_bench --bench info_bench -- \
+          if [ -f crates/ilutex-core/benches/set_bench.rs ] \
+            && [ -f crates/ilutex-core/benches/info_bench.rs ]; then
+            cargo bench -p ilutex-core --locked --bench set_bench --bench info_bench -- \
               --save-baseline main --noplot
             echo "have_baseline=true" >> "$GITHUB_OUTPUT"
           else
-            echo "main aún no tiene benches criterion; se omite baseline"
+            echo "::notice::main aún no tiene benches criterion en ilutex-core; no habrá comparación"
             echo "have_baseline=false" >> "$GITHUB_OUTPUT"
           fi
           git checkout --force "$HEAD_SHA"
@@ -49,9 +52,14 @@ jobs:
           set -euo pipefail
           if [ "${{ github.event_name }}" = "pull_request" ] \
             && [ "${{ steps.baseline.outputs.have_baseline }}" = "true" ]; then
-            cargo bench --locked --bench set_bench --bench info_bench -- \
+            echo "Comparando benches del PR contra baseline de ${{ github.event.pull_request.base.sha }}"
+            cargo bench -p ilutex-core --locked --bench set_bench --bench info_bench -- \
               --baseline-lenient main --noplot
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "::warning::Sin comparación Criterion: el base SHA no tiene benches en crates/ilutex-core/benches/"
+            cargo bench -p ilutex-core --locked --bench set_bench --bench info_bench -- \
+              --save-baseline main --noplot
           else
-            cargo bench --locked --bench set_bench --bench info_bench -- \
+            cargo bench -p ilutex-core --locked --bench set_bench --bench info_bench -- \
               --save-baseline main --noplot
           fi

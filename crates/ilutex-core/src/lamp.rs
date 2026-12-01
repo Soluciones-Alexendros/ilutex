@@ -112,20 +112,22 @@ pub struct HidRaw {
 impl HidRaw {
     /// Abre `path` en lectura/escritura.
     pub fn open(path: PathBuf) -> io::Result<Self> {
-        let file = fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(&path)
-            .map_err(|e| {
-                io::Error::new(
-                    e.kind(),
-                    format!(
-                        "no se pudo abrir {}: {e} (puede que la regla udev uaccess no funcione)",
-                        path.display()
-                    ),
-                )
-            })?;
-        Ok(HidRaw { file, path })
+        crate::timing::measure_result("hid_open", || {
+            let file = fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(&path)
+                .map_err(|e| {
+                    io::Error::new(
+                        e.kind(),
+                        format!(
+                            "no se pudo abrir {}: {e} (puede que la regla udev uaccess no funcione)",
+                            path.display()
+                        ),
+                    )
+                })?;
+            Ok(HidRaw { file, path })
+        })
     }
 }
 
@@ -136,7 +138,9 @@ impl HidTransport for HidRaw {
         let mut buf = vec![0u8; len];
         buf[0] = id;
         // SAFETY: buffer de `len` bytes; la petición codifica ese `len`.
-        let r = unsafe { ioctl(self.file.as_raw_fd(), request, buf.as_mut_ptr()) };
+        let r = crate::timing::measure("ioctl", || unsafe {
+            ioctl(self.file.as_raw_fd(), request, buf.as_mut_ptr())
+        });
         if r < 0 {
             return Err(report_error(
                 &self.path,
@@ -174,7 +178,9 @@ impl HidTransport for HidRaw {
         let request = hid_ioctl_request(HIDIOCSFEATURE_NR, report.len())
             .map_err(|e| report_error(&self.path, "escribir", id, &e))?;
         // SAFETY: petición = report.len(); el kernel solo lee el buffer.
-        let r = unsafe { ioctl(self.file.as_raw_fd(), request, report.as_ptr().cast_mut()) };
+        let r = crate::timing::measure("ioctl", || unsafe {
+            ioctl(self.file.as_raw_fd(), request, report.as_ptr().cast_mut())
+        });
         if r < 0 {
             return Err(report_error(
                 &self.path,
@@ -232,6 +238,10 @@ fn lamp_not_found() -> io::Error {
 /// Barrido de `sys_hidraw` (normalmente `/sys/class/hidraw`) buscando firma
 /// `LampArray` y VID/PID admitidos. Inyectable en tests sin sysfs real.
 fn find_in(sys_hidraw: &Path) -> io::Result<PathBuf> {
+    crate::timing::measure_result("sysfs", || find_in_inner(sys_hidraw))
+}
+
+fn find_in_inner(sys_hidraw: &Path) -> io::Result<PathBuf> {
     let mut found: Vec<PathBuf> = Vec::new();
     // Sin el directorio (p. ej. contenedores sin sysfs HID) → mismo NotFound
     // con LampArray que el barrido vacío; no filtrar el errno crudo.
