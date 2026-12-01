@@ -30,6 +30,22 @@ pub fn parse_color(s: &str) -> Result<Rgb, String> {
     color::parse_color(s).map_err(|e| e.to_string())
 }
 
+/// Escala un color base con brillo 0–100 (vista previa / mesa Tauri).
+///
+/// # Errors
+///
+/// Mismo criterio que [`parse_color`].
+pub fn scaled_rgb(hex: &str, pct: u32) -> Result<Rgb, String> {
+    let rgb = parse_color(hex)?;
+    Ok(color::scale(rgb, pct.clamp(0, 100)))
+}
+
+/// Convierte HSV (h 0–360, s/v 0–1) a RGB como en el núcleo.
+#[must_use]
+pub fn hsv_to_rgb(h: f64, s: f64, v: f64) -> Rgb {
+    color::hsv(h, s, v)
+}
+
 /// Lee preferencias persistidas; no abre hidraw ni toma el candado de escritura.
 ///
 /// # Errors

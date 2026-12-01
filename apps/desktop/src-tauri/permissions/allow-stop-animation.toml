@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-stop-animation"
+description = "Permite stop_animation"
+commands.allow = ["stop_animation"]

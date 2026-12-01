@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-power-off"
+description = "Permite power_off"
+commands.allow = ["power_off"]

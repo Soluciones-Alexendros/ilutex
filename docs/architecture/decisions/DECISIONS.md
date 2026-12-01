@@ -3,20 +3,20 @@
 | ID | Título | Estado | Resumen |
 |---|---|---|---|
 | 1 | Nombre `keybackcon` | Histórica | Criterio vigente: un solo nombre para binario, repo y App ID. El nombre actual es `ilutex` (desde 3.0.0), con migración heredada desde `kbd-rgb`/`keybackcon`. |
-| 2 | Cargo con cero dependencias | Aceptada, enmendada | Binario de producción sin crates; `criterion` solo en `[dev-dependencies]`. |
+| 2 | Cargo con cero dependencias | Aceptada, enmendada | `[dependencies]` vacío en `ilutex-core` y binario `ilutex`; `criterion` solo en dev del núcleo. `ilutex-desktop` queda fuera del candado. |
 | 3 | Instancia única vía pidfile validado | Mecanismo sustituido por ADR 13 | Invariante: una sola animación viva. El mecanismo `create_new`+pidfile queda sustituido por bloqueo con descriptor (`flock`). |
 | 4 | Brillo por escala RGB persistente | Aceptada | Sin canal de brillo en firmware, el % escala el RGB y persiste. |
 | 5 | GUI: mesa de luz con light-stage | Aceptada | Fijar luz en <2 s con vista previa fiel, sin prueba-error. |
 | 6 | Transporte HID abstracto y parada limpia | Aceptada | `HidTransport` testeable sin hardware y ciclo de vida determinista. |
 | 7 | CLI estructurada sin dependencias | Aceptada | `enum Command` + parser manual con mismos textos y salidas. |
 | 8 | Protocolo centralizado en `protocol.rs` | Aceptada | Un solo archivo dueño de los bytes del cable, sin literales duplicados. |
-| 9 | GUI por subproceso, sin FFI | Aplazada | Sin cdylib/FFI por ahora; se acepta duplicar la matemática de vista previa. |
+| 9 | GUI por subproceso, sin FFI | Aceptada, enmendada | La GUI de producto enlaza `ilutex` como `rlib` en proceso (ADR 15); sigue sin `cdylib`/FFI. La GUI Python convive hasta el corte. |
 | 10 | Rustdoc, pedantic y benchmarks sin dependencias | Aceptada, enmendada | Rustdoc/pedantic/property propios; benches con `criterion` solo como `[dev-dependencies]`. |
 | 11 | Cota `HID_IOCTL_MAX_LEN` en el ioctl | Aceptada | Rechazar en construcción lo que el campo size de 14 bits no puede codificar. |
 | 12 | Alineación al canon P0+P1+P2 | Aceptada | Jobs `quality`/`test`/`build`/`smoke`, docs canónicos y Renovate; sin clonar stacks ajenos. |
 | 13 | Exclusión por descriptor y un solo escritor | Aceptada, enmendada | Todo escritor HID toma el mismo `flock` en `/run/ilutex/writer.lock`. Sin daemon. La sesión activa no es una política adicional. |
 | 14 | i18n de la GUI: msgids en inglés, catálogos `es`/`en` | Aceptada | La GUI usa gettext con msgids en inglés; `es.po` traduce y `en.po` es identidad. El CLI Rust no se traduce. |
-| 15 | GUI Tauri enlaza el núcleo como `rlib` | Propuesta | Spike Fase 0: `ilutex-gui` enlaza `ilutex::api` en proceso; enmienda el espíritu del ADR 9 y acota el ADR 2 al paquete `ilutex`. |
+| 15 | GUI Tauri enlaza el núcleo como `rlib` | Aceptada (go condicionado) | `ilutex-gui` enlaza `ilutex::api` en proceso; A4/A8 en AERO siguen pendientes para D8/D9. |
 
 ## 1. Nombre: `keybackcon` / "Keyboard Backlight Controls"
 **Estado: histórico.** Desde 3.0.0 el producto se llama `ilutex` (binario
@@ -35,9 +35,12 @@ Estructura `src/` por módulos + `cargo test/clippy/fmt` en CI. Motivo:
 compilación reproducible y binario estático pequeño; el ioctl cabe en
 unas líneas sin crates.
 
-**Enmienda.** El contrato de «cero dependencias» aplica al binario de
-producción: `[dependencies]` del crate `ilutex` permanece vacío y
-`cargo deb` / el release no enlazan crates externos. Se admite
+**Enmienda (Fase 1).** El contrato de «cero dependencias» aplica al
+**núcleo** (`crates/ilutex-core`, crate `ilutex`) y al binario CLI
+(`crates/ilutex-cli`): `[dependencies]` de producción vacío;
+`cargo deb` del CLI no enlaza crates externos. El workspace incluye
+`ilutex-desktop` con su propio árbol Tauri; no cuenta para el candado.
+Se admite
 **únicamente** `criterion` como entrada de `[dev-dependencies]` (árbol
 de benches y CI de rendimiento); no abre la puerta a otros crates de
 producción ni a un `[dev-dependencies]` genérico sin ADR. El
@@ -94,20 +97,23 @@ autónomo e intensidad `0xff`, codificación `HIDIOCGFEATURE`/
 archivo, los tests de bytes exactos quedan junto a las constantes y
 desaparecen los literales mágicos duplicados en el transporte.
 
-## 9. GUI por subproceso, sin FFI (cdylib aplazada)
-`gui/control_panel.py` sigue hablando con el CLI por subproceso
-  (`set`/`brightness`/`animation`/`stop`) y leyendo state/pidfile para la
-  vista previa; no se toca. Se descarta por ahora exponer el CLI como cdylib
-  con FFI. Motivo: mantiene la identidad de cero dependencias (ADR 2) y una
-  única fuente de verdad; el CLI sigue siendo el único dueño del hardware
-  (ADR 3) y no aparecen dos escritores; el GUI ya maneja timeouts y diálogos de
-  error sobre texto estable; y no se añade superficie FFI/ABI frágil que
-  compilar y versionar sin ganancia funcional. Trade-off aceptado: la
-  matemática de vista previa (`scale`, HSV, breathe) está duplicada en Rust y
-  Python; se asume para no arrastrar GTK/Python al binario y queda documentado
-  en este ADR y en `ARCHITECTURE.md`. La decoupling cdylib/FFI queda
-  deliberadamente aplazada (sin fecha) hasta que la duplicación cause
-  divergencias reales.
+## 9. GUI por subproceso, sin FFI (enmendada: rlib en Fase 1)
+**Estado: aceptada, enmendada** (ADR 15, spike Fase 0).
+
+La GUI Python (`gui/`) sigue hablando por subproceso hasta el corte de
+producto (PR9 del plan Fase 1). La GUI Tauri (`ilutex-gui`) enlaza
+`crates/ilutex-core` como `rlib` y consume `ilutex::api` en el mismo
+proceso que la ventana; **no** se expone `cdylib`, `staticlib` ni FFI del
+protocolo.
+
+Motivo de la enmienda: menos latencia, una sola fuente de verdad para
+color/estado en la mesa Tauri, sin duplicar informes HID. El binario
+`ilutex` conserva el candado ADR 2 y sigue siendo el único lanzador de
+animaciones en primer plano (ADR 3/13). Trade-off cerrado en el corte:
+desaparece la matemática duplicada en Python (`gui/colors.py`,
+`gui/preview.py`) cuando se retire `gui/`.
+
+La desacopling `cdylib`/FFI sigue **descartada** (sin fecha).
 
 ## 10. Rustdoc, pedantic y benchmarks/property tests sin dependencias
 El crate documenta con `//!`/`///` bajo `missing_docs`, activa
@@ -210,23 +216,20 @@ código (los msgids apuntaban a `control_panel.py`, hoy un shim de
 de gettext y no obliga a renombrar msgids al añadir idiomas.
 
 ## 15. GUI Tauri enlaza el núcleo como `rlib`
-**Estado: propuesta** (spike Fase 0, sin aceptación hasta revisión de
-producto).
+**Estado: aceptada** (2026-12-01, go condicionado Fase 1; ver
+`apps/desktop/SPIKE.md` — A4/A8 siguen operador).
 
-La GUI futura basada en Tauri 2 (`ilutex-gui`, binario aparte) enlaza el
-paquete `ilutex` como biblioteca (`rlib`) y consume la fachada estrecha
-`ilutex::api` (`set_color`, `status`, `parse_color`). El binario `ilutex`
-sigue siendo el único dueño de animaciones en primer plano y conserva
-`[dependencies]` vacío (enmienda explícita del ADR 2: el candado de cero
-dependencias aplica al **paquete** `ilutex`, no al árbol de la app
-desktop).
+La GUI de producto basada en Tauri 2 (`ilutex-gui`, workspace
+`apps/desktop/src-tauri`) enlaza `ilutex-core` (`rlib`, crate `ilutex`)
+y consume `ilutex::api` (`set_color`, `status`, `parse_color`). MSRV del
+desktop: Rust **1.92** (Tauri 2.13); núcleo y CLI permanecen en **1.87**.
 
-**Enmienda al ADR 9.** La GUI deja de hablar **solo** por subproceso; el
-spike demuestra enlace en proceso sin `cdylib`/`staticlib` ni FFI del
-protocolo. La GUI Python actual (`gui/`) no se borra en Fase 0; conviven
-hasta el corte de producto.
+El binario `ilutex` conserva `[dependencies]` vacío y sigue siendo el
+único lanzador de animaciones en primer plano. La mesa Tauri delega
+`breathe`/`rainbow` en `ilutex animation` o unidades systemd.
 
-Motivo: evitar latencia y duplicación de contratos respecto a `ilutex
-set`/`info`, manteniendo el protocolo en un solo crate y dos binarios
-(CLI + GUI). Criterio de aceptación de esta ADR: cierre del spike
-(`apps/desktop/SPIKE.md`) con recomendación explícita de seguir o parar.
+**Enmienda al ADR 2 y 9.** Candado de cero dependencias acotado al
+núcleo+CLI; GUI por `rlib` en proceso, sin FFI.
+
+Evidencia pendiente para paridad de producto (no para esta aceptación
+documental): checklist A4/A8 en AERO X16 (`SPIKE.md`).

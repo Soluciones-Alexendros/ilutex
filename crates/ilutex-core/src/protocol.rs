@@ -91,7 +91,8 @@ pub fn hid_ioctl_request(nr: u64, len: usize) -> io::Result<u64> {
 }
 
 /// Extrae `LampCount` y `LampArrayKind` del informe de atributos.
-pub(crate) fn parse_attrs(buf: &[u8]) -> io::Result<(u16, u32)> {
+#[doc(hidden)]
+pub fn parse_attrs(buf: &[u8]) -> io::Result<(u16, u32)> {
     if buf.len() < ATTRS_MIN_LEN {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
@@ -113,7 +114,8 @@ pub(crate) fn parse_attrs(buf: &[u8]) -> io::Result<(u16, u32)> {
 }
 
 /// Informe de color para la zona completa `0..=count-1`.
-pub(crate) fn color_report(count: u16, (r, g, b): Rgb) -> [u8; COLOR_REPORT_LEN] {
+#[doc(hidden)]
+pub fn color_report(count: u16, (r, g, b): Rgb) -> [u8; COLOR_REPORT_LEN] {
     let first = 0u16.to_le_bytes();
     let last = count.saturating_sub(1).to_le_bytes();
     [
@@ -131,7 +133,8 @@ pub(crate) fn color_report(count: u16, (r, g, b): Rgb) -> [u8; COLOR_REPORT_LEN]
 }
 
 /// Informe de efectos autónomos `[6, on]`.
-pub(crate) fn autonomous_report(on: bool) -> [u8; 2] {
+#[doc(hidden)]
+pub fn autonomous_report(on: bool) -> [u8; 2] {
     [
         REPORT_ID_AUTONOMOUS,
         if on { AUTONOMOUS_ON } else { AUTONOMOUS_OFF },

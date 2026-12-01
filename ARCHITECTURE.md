@@ -3,22 +3,28 @@
 `ilutex` habla directamente con el teclado vía hidraw, sin demonios ni dependencias.
 
 ```
-┌──────────────┐   ioctl HIDIOCGFEATURE / HIDIOCSFEATURE   ┌────────────┐
-│ ilutex       │  ──────────────────────────────────────▶  │ /dev/hidrawN│
-│ (Rust, 0 deps)│   LampArray, Usage Page 0x59, reportes    │ AERO X16    │
-└──────────────┘   1/5/6: atributos, color, autónomo       └────────────┘
-       │ state versionado: $XDG_STATE_HOME/ilutex/state
-       │   (+ state.lock RMW; lectura heredada plana / kbd-rgb)
-       │ writer.lock: /run/ilutex/writer.lock (flock HID)
-       │ pidfile: $XDG_RUNTIME_DIR/ilutex/animation.pid
-       ▼
-┌──────────────┐   subprocess: set / brightness / animation / stop
-│ control_panel│   + lectura de state/pidfile para vista previa y estado
-│ (GTK4/Adwaita)│
+┌────────────────┐   ioctl HIDIOCGFEATURE / HIDIOCSFEATURE   ┌────────────┐
+│ crates/        │  ──────────────────────────────────────▶  │ /dev/hidrawN│
+│ ilutex-core    │   LampArray, Usage Page 0x59, reportes    │ AERO X16    │
+│ (0 deps prod.) │   1/5/6: atributos, color, autónomo       └────────────┘
+└───────┬────────┘
+        │ `ilutex::api` (rlib)
+        ├──────────────────┬──────────────────────────────
+        ▼                  ▼
+┌───────────────┐   ┌──────────────────┐
+│ ilutex (CLI)  │   │ ilutex-gui       │  WebKit + TS/Vite (Tauri 2)
+│ ilutex-cli    │   │ apps/desktop     │  invoke: color / estado
+└───────────────┘   └──────────────────┘
+        │                  │ animaciones: solo `ilutex animation` / systemd
+        │ state versionado: $XDG_STATE_HOME/ilutex/state
+        │ writer.lock: /run/ilutex/writer.lock (flock HID)
+        ▼
+┌──────────────┐   convive hasta corte PR9
+│ gui/ (GTK4)  │   subproceso al CLI (transición)
 └──────────────┘
 ```
 
-## Módulos del CLI (`src/`)
+## Módulos del núcleo (`crates/ilutex-core/src/`)
 
 ### `protocol.rs` — fuente única del protocolo en el cable
 

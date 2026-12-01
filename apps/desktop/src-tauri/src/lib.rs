@@ -1,4 +1,6 @@
-//! Spike Tauri 2: backends real (`ilutex::api`) y mock en memoria.
+//! Mesa de luz Tauri 2: núcleo en proceso + animaciones solo vía CLI.
+
+mod cli_spawn;
 
 use std::sync::{Arc, Mutex};
 
@@ -29,7 +31,6 @@ impl StatusDto {
 
 /// Contrato de persistencia / hardware tras un trait.
 pub trait Backend: Send + Sync {
-    /// Nombre mostrado en la UI (`real` o `mock`).
     fn name(&self) -> &'static str;
     fn set_color(&self, rgb: Rgb) -> Result<(), String>;
     fn status(&self) -> Result<StatusDto, String>;
@@ -58,9 +59,7 @@ struct MockBackend {
 }
 
 fn lock_mock(inner: &Mutex<StatusDto>) -> Result<std::sync::MutexGuard<'_, StatusDto>, String> {
-    inner
-        .lock()
-        .map_err(|_| "mutex envenenado".to_string())
+    inner.lock().map_err(|_| "mutex envenenado".to_string())
 }
 
 impl MockBackend {
@@ -106,22 +105,107 @@ fn backend_from_env() -> Arc<dyn Backend> {
 struct BackendHandle(Arc<dyn Backend>);
 
 #[tauri::command]
-fn set_color(hex: &str, handle: State<'_, BackendHandle>) -> Result<(), String> {
-    let rgb = api::parse_color(hex)?;
-    handle.0.set_color(rgb)
+async fn set_color(hex: String, handle: State<'_, BackendHandle>) -> Result<(), String> {
+    let backend = handle.0.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let rgb = api::parse_color(&hex)?;
+        backend.set_color(rgb)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn get_status(handle: State<'_, BackendHandle>) -> Result<StatusDto, String> {
-    handle.0.status()
+async fn get_status(handle: State<'_, BackendHandle>) -> Result<StatusDto, String> {
+    let backend = handle.0.clone();
+    tauri::async_runtime::spawn_blocking(move || backend.status())
+        .await
+        .map_err(|e| e.to_string())?
 }
 
-/// Arranca la aplicación Tauri del spike.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct RgbDto {
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
+}
+
+#[tauri::command]
+async fn preview_scaled(hex: String, brightness: u32) -> Result<RgbDto, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (r, g, b) = api::scaled_rgb(&hex, brightness)?;
+        Ok(RgbDto { r, g, b })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn set_brightness(pct: u32) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || cli_spawn::brightness(pct))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn run_animation(mode: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || cli_spawn::animation_mode(&mode))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn stop_animation() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(cli_spawn::stop)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn restore_color() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(cli_spawn::restore)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn power_off() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(cli_spawn::off)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn tray_mode_requested() -> bool {
+    std::env::args().any(|a| a == "--tray")
+}
+
+/// Modo bandeja: sin webview residente hasta integrar libayatana (D3).
+fn run_tray_stub() {
+    eprintln!(
+        "ilutex-gui --tray: proceso residente sin ventana (menú SNI libayatana: siguiente iteración)"
+    );
+    std::process::exit(0);
+}
+
+/// Arranca la aplicación Tauri.
 pub fn run() {
+    if tray_mode_requested() {
+        run_tray_stub();
+        return;
+    }
     let backend = backend_from_env();
     tauri::Builder::default()
         .manage(BackendHandle(backend))
-        .invoke_handler(tauri::generate_handler![set_color, get_status])
+        .invoke_handler(tauri::generate_handler![
+            set_color,
+            get_status,
+            preview_scaled,
+            set_brightness,
+            run_animation,
+            stop_animation,
+            restore_color,
+            power_off,
+        ])
         .run(tauri::generate_context!())
         .expect("error al ejecutar ilutex-gui");
 }
@@ -137,5 +221,14 @@ mod tests {
         let s = b.status().expect("status mock");
         assert_eq!(s.base_hex, "00ff00");
         assert_eq!(b.name(), "mock");
+    }
+
+    #[test]
+    fn sin_hilo_animacion_en_crate_desktop() {
+        let cli = include_str!("cli_spawn.rs");
+        assert!(
+            !cli.contains("std::thread::spawn"),
+            "prohibido animación en hilo GUI"
+        );
     }
 }

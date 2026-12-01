@@ -1,7 +1,7 @@
 .PHONY: lint test smoke build validate help i18n check-i18n check-version check-installed
 
 CARGO := cargo
-VERSION := $(shell sed -nE 's/^version *= *"([^"]+)".*/\1/p' Cargo.toml | head -1)
+VERSION := $(shell sed -nE 's/^version *= *"([^"]+)".*/\1/p' crates/ilutex-cli/Cargo.toml | head -1)
 PO_FILES := $(wildcard po/*.po)
 XGETTEXT_FLAGS := --language=Python --keyword=_ --keyword=N_ --from-code=UTF-8 \
 	--add-comments=TRANSLATORS --package-name=ilutex \

@@ -8,7 +8,7 @@
   "dependencyDashboard": true,
   "semanticCommits": "enabled",
   "rebaseWhen": "behind-base-branch",
-  "enabledManagers": ["cargo", "github-actions"],
+  "enabledManagers": ["cargo", "github-actions", "npm"],
   "lockFileMaintenance": {
     "enabled": true,
     "schedule": ["before 10am on monday"]
@@ -24,9 +24,24 @@
     },
     {
       "matchManagers": ["cargo"],
+      "matchPaths": ["crates/**", "Cargo.toml", "Cargo.lock"],
+      "matchPackageNames": ["ilutex-core", "ilutex", "criterion"],
       "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "Rust (non-major)",
+      "groupName": "Rust core (non-major)",
       "automerge": true
+    },
+    {
+      "matchManagers": ["cargo"],
+      "matchPaths": ["apps/desktop/**"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Rust desktop Tauri (non-major)",
+      "automerge": false
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchPaths": ["apps/desktop/**"],
+      "groupName": "desktop frontend",
+      "automerge": false
     },
     {
       "matchManagers": ["github-actions"],

@@ -78,11 +78,12 @@ jobs:
           set -euo pipefail
           # Pin 0.37.6 (2026-11-18): última estable en crates.io al cerrar H-10.
           cargo install cargo-tarpaulin --version 0.37.6 --locked
-          cargo tarpaulin --locked --fail-under 70 --timeout 120 \
+          cargo tarpaulin -p ilutex-core --locked --fail-under 70 --timeout 120 \
             --exclude-files 'packaging/*' \
+            --exclude-files 'apps/desktop/*' \
             --exclude-files 'examples/*' \
             --exclude-files 'benches/*' \
-            --exclude-files 'src/main.rs' \
+            --exclude-files 'crates/ilutex-cli/*' \
             --out Stdout
       - name: Lockfile alineado
         run: |
@@ -91,7 +92,7 @@ jobs:
           # de producción vacío. Cargo.lock MAY listar el árbol de
           # criterion (y solo ese) vía [dev-dependencies]; no se exige
           # un único [[package]].
-          VER_TOML=$(grep -m1 '^version' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')
+          VER_TOML=$(grep -m1 '^version' crates/ilutex-cli/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')
           VER_LOCK=$(awk '/^name = "ilutex"$/{getline; if ($1=="version" && $2=="="){gsub(/"/,"",$3); print $3; exit}}' Cargo.lock)
           test -n "$VER_LOCK"
           test "$VER_TOML" = "$VER_LOCK"
@@ -110,10 +111,10 @@ jobs:
                   text=True,
               )
           )
-          pkgs = [p for p in meta["packages"] if p["name"] == "ilutex"]
+          pkgs = [p for p in meta["packages"] if p["name"] == "ilutex-core"]
           if len(pkgs) != 1:
               print(
-                  f"FAIL: expected one ilutex package in metadata, got {len(pkgs)}",
+                  f"FAIL: expected one ilutex-core package in metadata, got {len(pkgs)}",
                   file=sys.stderr,
               )
               sys.exit(1)
@@ -269,9 +270,9 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-      - run: cargo test --locked -- --test-threads=1
+      - run: cargo test -p ilutex-core -p ilutex --locked -- --test-threads=1
       - name: Bench colores (ADR 10)
-        run: cargo run --release --example bench_colors
+        run: cargo run -p ilutex-core --release --locked --example bench_colors
 
   test-arm64:
     name: test-arm64
@@ -280,7 +281,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-      - run: cargo test --locked -- --test-threads=1
+      - run: cargo test -p ilutex-core -p ilutex --locked -- --test-threads=1
 
   msrv:
     name: msrv
@@ -289,7 +290,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dtolnay/rust-toolchain@4b54d2ecfeb0fc349341b7929a580d09d9e2479b # 1.87
-      - run: cargo test --locked -- --test-threads=1
+      - run: cargo test -p ilutex-core -p ilutex --locked -- --test-threads=1
 
   build:
     name: build
@@ -298,7 +299,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-      - run: cargo build --locked --release
+      - run: cargo build -p ilutex --locked --release
       - name: Árbol sin cambios tras build --locked
         run: git diff --exit-code
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -323,9 +324,9 @@ jobs:
       - name: Ayuda sale 0
         run: target/release/ilutex --help >/dev/null
 
-  # Spike Tauri Fase 0: fuera de ci-gate hasta decisión de producto.
-  desktop-spike:
-    name: desktop-spike
+  # Desktop Tauri: fuera de ci-gate hasta corte Python (PR9).
+  desktop:
+    name: desktop
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -336,10 +337,10 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            apps/desktop/src-tauri/target
-          key: desktop-spike-${{ runner.os }}-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock', 'apps/desktop/pnpm-lock.yaml') }}
+            target
+          key: desktop-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'apps/desktop/pnpm-lock.yaml') }}
           restore-keys: |
-            desktop-spike-${{ runner.os }}-
+            desktop-${{ runner.os }}-
       - name: Dependencias de compilación WebKit/GTK
         run: |
           set -euo pipefail
@@ -357,11 +358,10 @@ jobs:
           cache: pnpm
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Clippy y tests (crate desktop)
-        working-directory: apps/desktop/src-tauri
         run: |
           set -euo pipefail
-          cargo clippy --locked -- -D warnings
-          cargo test --locked
+          cargo clippy -p ilutex-desktop --locked -- -D warnings
+          cargo test -p ilutex-desktop --locked
       - name: Build .deb Tauri
         working-directory: apps/desktop
         run: |
@@ -371,8 +371,8 @@ jobs:
       - name: Umbrales de tamaño (A7)
         run: |
           set -euo pipefail
-          bin=apps/desktop/src-tauri/target/release/ilutex-gui
-          deb=$(ls apps/desktop/src-tauri/target/release/bundle/deb/*.deb)
+          bin=target/release/ilutex-gui
+          deb=$(ls target/release/bundle/deb/*.deb)
           sz_bin=$(stat -c%s "$bin")
           sz_deb=$(stat -c%s "$deb")
           echo "binario=${sz_bin} B; deb=${sz_deb} B"
@@ -384,7 +384,7 @@ jobs:
           # App y xwininfo deben compartir el mismo DISPLAY (dentro de xvfb-run).
           xvfb-run -a bash <<'XVFB'
           set -euo pipefail
-          ILUTEX_BACKEND=mock timeout 30s apps/desktop/src-tauri/target/release/ilutex-gui &
+          ILUTEX_BACKEND=mock timeout 30s target/release/ilutex-gui &
           pid=$!
           for i in $(seq 1 40); do
             if xwininfo -root -tree 2>/dev/null | grep -qiE 'ilutex|spike'; then
@@ -403,7 +403,7 @@ jobs:
         run: |
           set -euo pipefail
           cargo install cargo-audit --locked --version 0.23.0
-          (cd apps/desktop/src-tauri && cargo audit)
+          cargo audit
 
   ci-gate:
     name: ci-gate

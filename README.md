@@ -4,6 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/Soluciones-Alexendros/ilutex)](https://github.com/Soluciones-Alexendros/ilutex/releases)
 ![Rust](https://img.shields.io/badge/rust-sin%20dependencias-orange)
 ![GTK4](https://img.shields.io/badge/GUI-GTK4%20%2B%20Adwaita-blue)
+![Tauri](https://img.shields.io/badge/desktop-Tauri%202-violet)
 ![License](https://img.shields.io/badge/licencia-MIT-green)
 
 Fija la luz de tu teclado **AERO X16** en dos toques: elige color, ajusta

@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-run-animation"
+description = "Permite run_animation"
+commands.allow = ["run_animation"]

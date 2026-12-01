@@ -1,42 +1,85 @@
-@layer base {
-  :root {
-    color-scheme: light dark;
-    font-family: system-ui, sans-serif;
-    line-height: 1.4;
-  }
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+}
 
-  body {
-    margin: 0;
-    padding: 1rem 1.25rem;
-    background: canvas;
-    color: canvasText;
-  }
+body {
+  margin: 0;
+  background: Canvas;
+  color: CanvasText;
+}
 
-  main {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    max-width: 24rem;
-  }
+.app {
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 1rem 1.25rem 2rem;
+}
 
-  h1 {
-    font-size: 1.1rem;
-    font-weight: 600;
-    margin: 0;
-  }
+.hero canvas {
+  width: 100%;
+  border-radius: 12px;
+  display: block;
+}
 
-  label {
-    font-weight: 500;
-  }
+.status-line {
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
 
-  button {
-    align-self: flex-start;
-    padding: 0.4rem 0.9rem;
-    cursor: pointer;
-  }
+.error {
+  color: #b00020;
+  font-weight: 600;
+}
 
-  #estado {
-    margin: 0;
-    font-size: 0.9rem;
+.swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+
+.swatch {
+  width: 100%;
+  aspect-ratio: 1;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.swatch:focus-visible {
+  outline: 3px solid Highlight;
+  outline-offset: 2px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid GrayText;
+  background: ButtonFace;
+  color: ButtonText;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 3px solid Highlight;
+}
+
+@media (forced-colors: active) {
+  .swatch {
+    border-color: ButtonBorder;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .status-line {
+    opacity: 1;
   }
 }

@@ -34,7 +34,7 @@ Una sesión = una unidad cohesiva. PR pequeño. Mensajes al humano y commits en 
 - Tests que fijan comportamiento ya aceptado
 - Corregir fmt/clippy/rustdoc/py_compile causados por tu cambio
 - Docs de guía/runbook en español
-- Refactors locales que no cambien la CLI pública ni `src/protocol.rs`
+- Refactors locales que no cambien la CLI pública ni `crates/ilutex-core/src/protocol.rs`
 
 **Requiere confirmación**
 
@@ -45,8 +45,8 @@ Una sesión = una unidad cohesiva. PR pequeño. Mensajes al humano y commits en 
 
 ## Stack y comandos
 
-- Rust (MSRV 1.87, `Cargo.toml`), CLI sin crates externos
-- GUI Python 3 + GTK4/Adwaita (`gui/`), i18n gettext (`po/`)
+- Rust workspace: núcleo+CLI MSRV 1.87 (`crates/ilutex-core`, `crates/ilutex-cli`); desktop MSRV 1.92 (`apps/desktop`)
+- CLI sin crates externos en producción; GUI Tauri + transición Python GTK4 (`gui/`)
 - Empaquetado: `cargo-deb`, AUR (`packaging/aur/`), udev/systemd
 
 ```bash
@@ -69,12 +69,14 @@ CI principal (`.github/workflows/ci.yml`): jobs `quality`, `test`, `build`, `smo
 ## Layout
 
 ```
-src/            CLI Rust (protocol, lamp, color, state, animation, cli)
-gui/            Mesa de luz GTK4 (subproceso al CLI)
-packaging/      udev, systemd, desktop, debian, AUR
-scripts/        install.sh (+ install-cli/gui), smoke.sh
-docs/           architecture/, guides/, runbooks/
-po/             gettext (es)
+crates/ilutex-core/   Núcleo HID (protocol, lamp, color, state, api)
+crates/ilutex-cli/    Binario `ilutex`
+apps/desktop/         Mesa Tauri (`ilutex-gui`)
+gui/                  Mesa GTK4 (hasta corte; subproceso al CLI)
+packaging/            udev, systemd, desktop, debian, AUR
+scripts/              install.sh (+ install-cli/gui), smoke.sh
+docs/                 architecture/, guides/, runbooks/
+po/                   gettext (mesa; ADR 14)
 ```
 
 ## Definition of Done

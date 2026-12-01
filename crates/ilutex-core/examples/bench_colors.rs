@@ -10,16 +10,11 @@
 
 #![allow(dead_code)]
 
-#[path = "../src/color.rs"]
-mod color;
-#[path = "../src/protocol.rs"]
-mod protocol;
-
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
-use color::{hsv, parse_color, scale, to_hex};
-use protocol::{autonomous_report, color_report, hid_ioctl_request, HIDIOCGFEATURE_NR};
+use ilutex::color::{hsv, parse_color, scale, to_hex};
+use ilutex::protocol::{autonomous_report, color_report, hid_ioctl_request, HIDIOCGFEATURE_NR};
 
 const ITERS: u32 = 500_000;
 const COLORS: [&str; 4] = ["ff6400", "#00ff00", "cyan", "A1b2C3"];

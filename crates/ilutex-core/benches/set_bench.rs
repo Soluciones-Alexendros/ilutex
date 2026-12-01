@@ -1,30 +1,12 @@
 //! Bench criterion del camino puro de `ilutex set` (sin ioctl ni hardware).
-//!
-//! Mide parseo de color, escala de brillo y construcción del informe HID
-//! de color / autónomo. El presupuesto de 50 ms p95 de `ilutex set` contra
-//! el AERO X16 es medición **manual** de hardware; este bench no la exige
-//! y no debe fallar CI por ausencia de dispositivo.
-//!
-//! Ejecutar: `cargo bench --bench set_bench`.
-//!
-//! Nota: `cargo` habilita `cfg(test)` al compilar benches; los `#[cfg(test)]`
-//! de los módulos incluidos con `#[path]` se compilan pero sus `#[test]` no
-//! cuentan como usos → `unused_imports`. Se permite a nivel de crate del bench.
 
-#![allow(dead_code)]
 #![allow(missing_docs)]
-#![allow(unused_imports)]
-
-#[path = "../src/color.rs"]
-mod color;
-#[path = "../src/protocol.rs"]
-mod protocol;
 
 use std::hint::black_box;
 
-use color::{parse_color, scale};
 use criterion::{criterion_group, criterion_main, Criterion};
-use protocol::{autonomous_report, color_report};
+use ilutex::color::{parse_color, scale};
+use ilutex::protocol::{autonomous_report, color_report};
 
 const COLORS: [&str; 4] = ["ff6400", "#00ff00", "cyan", "A1b2C3"];
 const RGBS: [(u8, u8, u8); 4] = [(255, 100, 0), (0, 255, 128), (17, 34, 51), (255, 255, 255)];

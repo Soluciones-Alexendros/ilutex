@@ -60,8 +60,37 @@ Referencia del plan (otro entorno, §5 del spike): binario ~3,69 MiB, `.deb` ~1,
 
 - **ADR 15** (propuesta): [`docs/architecture/decisions/DECISIONS.md`](../../docs/architecture/decisions/DECISIONS.md) — GUI Tauri enlaza núcleo como `rlib`; acota ADR 2 al paquete `ilutex`.
 
+## Puerta Fase 1 (A4 / A8) — operador
+
+**Fecha registro (Build aprobado):** 2026-12-01. **Host del intento:** Debian 13 (trixie), sin teclado AERO X16 ni GPU de referencia; misma máquina que las métricas automatizables de Fase 0.
+
+| ID | Resultado | Notas |
+|---|---|---|
+| A4 | **not_run** (operador) | Checklist § abajo sin ejecutar aquí: no hay hidraw del AERO. |
+| A8 | **not_run** (operador) | `memrun.sh` / `smaps_rollup` contra GUI Python requiere AERO X16. |
+
+**Decisión de arranque Fase 1:** **go condicionado** para implementación (workspace, mesa Tauri, empaquetado), no para cerrar paridad de producto.
+
+- El plan Fase 1 fue revisado y el Build aprobado por el operador; el ADR 15 pasa a **aceptada** en ese marco (PR1), no como sustituto de evidencia A4/A8.
+- **D8** (marca de primer `get_status` pintado ≤1–2 s) y **D9** (PSS ≤ Python +10 % en producto) siguen bloqueados hasta mediciones en el AERO con checklist A4 en 6/6 y A8 documentada (go / go condicionado con mitigación / no-go según reglas del plan).
+- Variables a probar en AERO cuando haya hardware: `WEBKIT_DISABLE_DMABUF_RENDERER=1`, `WEBKIT_DISABLE_COMPOSITING_MODE=1`.
+
+### Intento A8 (este host, sin AERO)
+
+No aplicable: sin GUI Python + Tauri en paralelo sobre el mismo AERO. No se inventan cifras PSS ni tiempos de arranque.
+
+### Plantilla A8 (rellenar en AERO)
+
+| Ejecución | PSS ventana (`smaps_rollup`) | PSS WebKitWebProcess | PSS WebKitNetworkProcess | Δ vs GUI Python |
+|---|---|---|---|---|
+| 1 | | | | |
+| 2 | | | | |
+| 3 | | | | |
+
+Mediana Δ: ___. Umbral producto D9: ≤ +10 %. Umbral spike duro: ≤ +50 % (o no-go si > +50 % sin mitigación).
+
 ## Archivos clave
 
-- Fachada: `src/api.rs`, `src/lib.rs`
+- Fachada: `crates/ilutex-core/src/api.rs` (tras PR2 workspace), antes `src/api.rs`
 - App: `apps/desktop/` (`ilutex-gui`)
-- CI: job `desktop-spike` en `.github/workflows/ci.yml` (fuera de `ci-gate`)
+- CI: job `desktop-spike` → `desktop` en Fase 1 (PR9 entra en `ci-gate`)

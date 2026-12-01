@@ -5,10 +5,16 @@
 
 mod animation;
 mod cli;
-mod color;
+/// Superficie oculta para benches y ejemplos (no es API estable).
+#[doc(hidden)]
+#[allow(clippy::must_use_candidate)]
+pub mod color;
 mod error;
 mod lamp;
-mod protocol;
+/// Superficie oculta para benches y ejemplos (no es API estable).
+#[doc(hidden)]
+#[allow(clippy::must_use_candidate)]
+pub mod protocol;
 mod state;
 mod writer;
 mod xdg;
