@@ -280,11 +280,18 @@ else
   ok "msgfmt no disponible, catálogos sin compilar (omitido)"
 fi
 
-if cargo test -p ilutex-desktop -p ilutex-tray -- --test-threads=1 >/dev/null 2>&1; then
+# ilutex-desktop enlaza WebKit. En el job smoke no hay esos headers; el
+# job desktop ya ejecutó `cargo test -p ilutex-desktop`. Con headers, sí corre.
+desk_log="$(mktemp)"
+if ! command -v pkg-config >/dev/null 2>&1 || ! pkg-config --exists glib-2.0 webkit2gtk-4.1; then
+  ok "sin headers WebKit; tests de la mesa los corre el job desktop (omitido)"
+elif cargo test -p ilutex-desktop -p ilutex-tray --locked --manifest-path "${REPO_DIR}/Cargo.toml" -- --test-threads=1 >"$desk_log" 2>&1; then
   ok "tests unitarios desktop/tray"
 else
   bad "tests desktop/tray"
+  tail -n 40 "$desk_log" >&2 || true
 fi
+rm -f "$desk_log"
 
 # Instalador con sudo falso: debe salir 1–2 sin "OK:" (falso positivo root).
 if bash "${REPO_DIR}/scripts/test-install-root-fail.sh"; then

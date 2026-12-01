@@ -10,7 +10,7 @@
 | `msrv` | `cargo test -p ilutex-core -p ilutex --locked` con Rust 1.87 (entra en `ci-gate`) |
 | `build` | `cargo build -p ilutex --locked --release` y artefacto `ilutex-linux` |
 | `desktop` | apt WebKit/GTK, clippy y tests de `ilutex-desktop`, Vite, release de CLI+mesa+bandeja con `--features ilutex-desktop/custom-protocol` (embebe el front), `cargo-deb`, umbrales de tamaño, ventana mock en Xvfb, `cargo audit`. Sube `ilutex-gui-linux` |
-| `smoke` | Necesita `build` y `desktop`. `scripts/smoke.sh` sobre los binarios descargados |
+| `smoke` | Necesita `build` y `desktop`. `scripts/smoke.sh` sobre los binarios descargados. Si no hay headers WebKit, no recompila la mesa: esos tests ya pasaron en `desktop` |
 | `ci-gate` | Agrega `quality` + `test` + `test-arm64` + `msrv` + `build` + `smoke` + `desktop`; falla si alguno no es `success` o si el PR lleva etiqueta `hold` |
 
 Disparadores: `pull_request` (todas las ramas), `push` solo a `main`, y `workflow_dispatch`. Así un push a la rama de un PR no abre un segundo run paralelo al del evento `pull_request`. La concurrencia agrupa por SHA del head.
