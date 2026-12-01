@@ -21,6 +21,7 @@ import datetime
 import os
 import re
 import sys
+from collections import Counter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POT = os.path.join(ROOT, "po", "ilutex.pot")
@@ -48,8 +49,8 @@ def escape_po(text):
     return text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
 
 
-def parse(path):
-    """Devuelve [(msgid, msgstr, flags)] de un .po/.pot."""
+def parse_lines(lines):
+    """Devuelve [(msgid, msgstr, flags)] de líneas de un .po/.pot."""
     entries = []
     msgid = None
     msgstr = None
@@ -64,7 +65,7 @@ def parse(path):
         msgstr = None
         flags = []
 
-    for line in open(path, encoding="utf-8"):
+    for line in lines:
         line = line.rstrip("\n")
         if line.startswith("#,"):
             pending_flags = [f.strip() for f in line[2:].split(",")]
@@ -95,6 +96,17 @@ def parse(path):
                 msgstr += value
     flush()
     return entries
+
+
+def parse(path):
+    """Lee un .po/.pot del disco."""
+    with open(path, encoding="utf-8") as handle:
+        return parse_lines(handle)
+
+
+def parse_text(text):
+    """Misma lectura que parse(), sobre el texto ya generado."""
+    return parse_lines(text.splitlines(keepends=True))
 
 
 def package_version():
@@ -280,9 +292,9 @@ def main(argv):
             )
         pot_ids = fresh_ids
 
-    duplicados = {mid for mid in pot_ids if pot_ids.count(mid) > 1}
+    duplicados = sorted(mid for mid, count in Counter(pot_ids).items() if count > 1)
     if duplicados:
-        fallos.append(f"{os.path.relpath(POT, ROOT)}: msgid duplicados {sorted(duplicados)}")
+        fallos.append(f"{os.path.relpath(POT, ROOT)}: msgid duplicados {duplicados}")
 
     if not locales:
         fallos.append("apps/desktop/src/i18n.ts: no se pudo leer SUPPORTED_LOCALES")
@@ -319,19 +331,6 @@ def main(argv):
         return 1
     print(f"check-i18n: OK ({len(pot_ids)} msgid x {len(po_files)} idiomas)")
     return 0
-
-
-def parse_text(text):
-    """parse() sobre un str, sin fichero."""
-    import tempfile
-
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as handle:
-        handle.write(text)
-        path = handle.name
-    try:
-        return parse(path)
-    finally:
-        os.unlink(path)
 
 
 if __name__ == "__main__":

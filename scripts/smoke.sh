@@ -280,10 +280,13 @@ else
   ok "msgfmt no disponible, catálogos sin compilar (omitido)"
 fi
 
-# ilutex-desktop enlaza WebKit. En el job smoke no hay esos headers; el
-# job desktop ya ejecutó `cargo test -p ilutex-desktop`. Con headers, sí corre.
+# ilutex-desktop enlaza WebKit. El job smoke no instala esos headers;
+# el job desktop ya ejecutó el mismo cargo test. Con headers, sí corre.
+hay_headers_webkit() {
+  command -v pkg-config >/dev/null 2>&1 && pkg-config --exists glib-2.0 webkit2gtk-4.1
+}
 desk_log="$(mktemp)"
-if ! command -v pkg-config >/dev/null 2>&1 || ! pkg-config --exists glib-2.0 webkit2gtk-4.1; then
+if ! hay_headers_webkit; then
   ok "sin headers WebKit; tests de la mesa los corre el job desktop (omitido)"
 elif cargo test -p ilutex-desktop -p ilutex-tray --locked --manifest-path "${REPO_DIR}/Cargo.toml" -- --test-threads=1 >"$desk_log" 2>&1; then
   ok "tests unitarios desktop/tray"
