@@ -26,14 +26,20 @@ Checklist ejecutable (en orden; la fachada es `make validate`):
   **CLI Rust** están en español a propósito (identidad del proyecto); la
   **GUI** sí es traducible: msgids en inglés con catálogos `po/es.po` y
   `po/en.po` (ver ADR 14).
-- **Benchmarks (camino puro)**: `cargo bench` ejecuta `benches/set_bench.rs`
-  e `info_bench.rs` con `criterion` (solo `[dev-dependencies]`, ADR 2/10).
-  Miden parseo/escala/construcción de informes y `parse_attrs` / ioctl
-  request **sin** abrir el AERO X16. El workflow
+- **Benchmarks (camino puro)**: `cargo bench -p ilutex-core` ejecuta
+  `crates/ilutex-core/benches/set_bench.rs` e `info_bench.rs` con
+  `criterion` (solo `[dev-dependencies]`, ADR 2/10). Miden
+  parseo/escala/construcción de informes y `parse_attrs` / ioctl request
+  **sin** abrir el AERO X16. El workflow
   [`.github/workflows/benchmark.yml`](../../.github/workflows/benchmark.yml)
-  guarda o compara baselines contra `main`. El ejemplo ligero
+  guarda o compara baselines contra `main` y avisa si no hubo comparación.
+  Un resultado ruidoso **no** bloquea el merge. El ejemplo ligero
   `cargo run --release --example bench_colors` (`Instant` + `black_box`)
   se conserva.
+- **Sonda de tramos**: con `ILUTEX_TIMING=1` el núcleo escribe a stderr
+  microsegundos de `sysfs`, `group`, `lock`/`flock`, `hid_open`, `ioctl` y
+  `persist`. Sirve para la línea base en el AERO X16; no sustituye el
+  presupuesto de 50 ms.
 - **Presupuesto hardware (manual)**: p95 ≤ **50 ms** para `ilutex set`
   contra el teclado real. Esa medición **no** entra en CI (los runners no
   tienen el dispositivo) y **no** debe fallar jobs por hardware ausente.

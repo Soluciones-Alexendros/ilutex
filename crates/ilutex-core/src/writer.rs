@@ -55,6 +55,10 @@ pub struct WriterGuard {
 impl WriterGuard {
     /// Toma el candado sin esperar. Si otro proceso lo tiene, falla y no escribe.
     pub fn acquire() -> io::Result<Self> {
+        crate::timing::measure_result("lock", Self::acquire_inner)
+    }
+
+    fn acquire_inner() -> io::Result<Self> {
         let path = writer_lock_path();
         let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) else {
             return Err(io::Error::new(
@@ -66,13 +70,15 @@ impl WriterGuard {
             reject_symlink_dir(parent)?;
             None
         } else {
-            let gid = ilutex_gid()?;
+            let gid = crate::timing::measure_result("group", ilutex_gid)?;
             validate_installed_parent(parent, gid)?;
             Some(gid)
         };
         let file = open_writer_file(&path, test_override(), gid)?;
         // SAFETY: fd del fichero que acabamos de abrir; LOCK_EX|LOCK_NB.
-        let rc = unsafe { flock(file.as_raw_fd(), LOCK_EX | LOCK_NB) };
+        let rc = crate::timing::measure("flock", || unsafe {
+            flock(file.as_raw_fd(), LOCK_EX | LOCK_NB)
+        });
         if rc != 0 {
             let e = io::Error::last_os_error();
             if e.raw_os_error() == Some(EAGAIN) {
