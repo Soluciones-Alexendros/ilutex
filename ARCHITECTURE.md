@@ -110,15 +110,42 @@ animación: una sola escritora, nunca "teclado loco".
 
 ## Mesa Tauri (`apps/desktop/`)
 
-Ventana WebKit + TypeScript/Vite; comandos Tauri enlazan `ilutex::api` en
-proceso (ADR 15). Animaciones solo vía binario `ilutex` / systemd.
-Preferencias en `~/.config/ilutex/settings.json` (migración única desde
-GSettings/ficheros legacy). i18n de la mesa en `apps/desktop/src/i18n.ts`
-con catálogos `po/*.po` (ADR 14).
+Ventana WebKit + TypeScript/Vite (ADR 15). Preferencias en
+`~/.config/ilutex/settings.json` (migración única desde GSettings/ficheros
+legacy). i18n de la mesa en `apps/desktop/src/i18n.ts` con catálogos
+`po/*.po` (ADR 14).
 
 Bandeja: `crates/ilutex-tray` (`ilutex-gui-tray`, ksni + Ayatana). El
 lanzador `ilutex-gui --tray` re-ejecuta el binario de bandeja sin WebKit
 residente.
+
+### Propiedad de escritura (INT-01)
+
+| Operación GUI | Camino | Candado HID |
+|---|---|---|
+| Vista previa (`preview_scaled`) | `ilutex::api` en proceso (solo escala RGB; no abre hidraw) | no |
+| Color (`set_color`) / estado (`get_status`) | `ilutex::api` en proceso | sí en `set_color` |
+| Brillo, animación, `stop`, `restore`, `off` | `cli_spawn` → binario `ilutex` | sí (en el CLI) |
+| Bandeja (animación / stop / restore / off) | `cli_spawn` → binario `ilutex` | sí (en el CLI) |
+
+Toda escritura HID del producto pasa por `WriterGuard` (`/run/ilutex/writer.lock`).
+La vista previa y la bandeja no eluden ese candado: la primera no escribe; la
+segunda solo habla con el CLI.
+
+### Estado frente a hardware (INT-02)
+
+`state::apply` escribe primero en el transporte (autónomo off + color) y
+después persiste. Tres capas distintas:
+
+1. **Solicitado** — argumentos del comando / IPC.
+2. **Aceptado por el transporte** — el ioctl de escritura devolvió OK.
+3. **Confirmable en disco** — `save_persisted` (temporal `0600` + `rename`).
+
+Si el HID acepta y la persistencia falla, el comando termina en error: no se
+anuncia éxito completo. El hardware puede quedar con el color nuevo hasta el
+siguiente `restore`/`set` exitoso. Un fallo de HID antes de persistir no
+cambia el estado en disco. No hay confirmación física de LED; `info` lee
+preferencia persistida, no una medición del teclado.
 
 ## Flujos
 
@@ -128,4 +155,5 @@ residente.
 | `animation` | Detiene la anterior → toma el candado → anota el pidfile → abre el dispositivo → bucle (relee estado cada 500 ms) → al parar restaura la base, borra su pidfile y suelta el candado |
 | `stop` | Señaliza SIGTERM y espera (≤1 s). Si la animación muere, restaura el color con el candado tomado. Si sigue viva, no abre el dispositivo. |
 | `restore` | Lee estado guardado → `apply` (autónomo off → color) |
-| GUI (vista previa y estado) | Invoca al CLI por subproceso + lee state/pidfile (nunca toca hidraw) |
+| GUI vista previa / color / estado | `ilutex::api` en proceso (ADR 15); la vista previa no toca hidraw |
+| GUI brillo / animación / stop / restore / off | Subproceso `ilutex` vía `cli_spawn` (mismo candado en el CLI) |
