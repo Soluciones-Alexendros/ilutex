@@ -1,0 +1,4 @@
+# pnpm 11 no ejecuta scripts de dependencias salvo allowBuilds.
+# esbuild (de Vite) necesita su postinstall para dejar el binario.
+allowBuilds:
+  esbuild: true

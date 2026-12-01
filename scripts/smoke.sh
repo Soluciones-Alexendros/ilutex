@@ -9,7 +9,7 @@ bad() { say "  FALLO: $*"; fail=1; }
 
 say "==> ilutex smoke"
 if [ ! -x "${REPO_DIR}/target/release/ilutex" ]; then
-  cargo build --release --manifest-path "${REPO_DIR}/Cargo.toml" >/dev/null
+  cargo build -p ilutex --locked --release --manifest-path "${REPO_DIR}/Cargo.toml" >/dev/null
 fi
 
 if "${REPO_DIR}/target/release/ilutex" --version >/dev/null; then

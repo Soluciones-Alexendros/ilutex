@@ -69,9 +69,11 @@ jobs:
       - name: Format
         run: cargo fmt --check
       - name: Clippy
-        run: cargo clippy --locked --all-targets -- -D warnings -W clippy::cognitive_complexity
+        # ilutex-desktop enlaza WebKit/GTK; su clippy vive en el job desktop.
+        # El núcleo y la bandeja (ksni, sin glib) siguen aquí (ADR 2).
+        run: cargo clippy --workspace --exclude ilutex-desktop --locked --all-targets -- -D warnings -W clippy::cognitive_complexity
       - name: Rustdoc
-        run: RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
+        run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --exclude ilutex-desktop --locked --no-deps
       - name: cargo audit
         run: |
           set -euo pipefail
@@ -223,18 +225,9 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-      - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
-        with:
-          version: 11.0.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: apps/desktop/pnpm-lock.yaml
-      - name: Frontend mesa (Vite)
-        working-directory: apps/desktop
-        run: pnpm install --frozen-lockfile && pnpm build
-      - run: cargo build -p ilutex -p ilutex-desktop -p ilutex-tray --locked --release
+      # Solo el CLI. La mesa y la bandeja se construyen en el job desktop
+      # (WebKit/GTK). Smoke descarga ambos artefactos.
+      - run: cargo build -p ilutex --locked --release
       - name: Árbol sin cambios tras build --locked
         run: git diff --exit-code
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -245,7 +238,7 @@ jobs:
 
   smoke:
     name: smoke
-    needs: [build]
+    needs: [build, desktop]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -254,7 +247,11 @@ jobs:
         with:
           name: ilutex-linux
           path: target/release
-      - run: chmod +x target/release/ilutex
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ilutex-gui-linux
+          path: target/release
+      - run: chmod +x target/release/ilutex target/release/ilutex-gui target/release/ilutex-gui-tray
       - run: bash scripts/smoke.sh
       - name: Ayuda sale 0
         run: target/release/ilutex --help >/dev/null
@@ -299,10 +296,22 @@ jobs:
       - name: Frontend mesa (Vite)
         working-directory: apps/desktop
         run: pnpm install --frozen-lockfile && pnpm build
-      - name: Build release desktop + tray
+      - name: Build release desktop + tray + cli
         run: |
           set -euo pipefail
-          cargo build -p ilutex-desktop -p ilutex-tray --locked --release
+          # cargo-deb --no-build empaqueta los tres binarios; el CLI no
+          # se construye en el job build.
+          # custom-protocol embebe frontendDist. Sin el feature el binario
+          # release sigue pidiendo devUrl (localhost:1420).
+          cargo build -p ilutex -p ilutex-desktop -p ilutex-tray --locked --release \
+            --features ilutex-desktop/custom-protocol
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ilutex-gui-linux
+          path: |
+            target/release/ilutex-gui
+            target/release/ilutex-gui-tray
+          if-no-files-found: error
       - name: cargo-deb producto
         run: |
           set -euo pipefail

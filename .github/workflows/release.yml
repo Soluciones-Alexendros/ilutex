@@ -53,7 +53,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm build
       - run: cargo test --locked -- --test-threads=1
-      - run: cargo build --locked --release -p ilutex -p ilutex-desktop -p ilutex-tray
+      - run: cargo build --locked --release -p ilutex -p ilutex-desktop -p ilutex-tray --features ilutex-desktop/custom-protocol
       - name: Árbol sin cambios tras build --locked
         run: git diff --exit-code
       - run: bash scripts/smoke.sh

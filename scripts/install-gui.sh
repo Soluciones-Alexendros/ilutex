@@ -19,7 +19,8 @@ TRAY_BIN="${ILUTEX_TREE}/target/release/ilutex-gui-tray"
 if [ ! -x "$GUI_BIN" ]; then
   echo "==> ilutex: compilando mesa Tauri (release)" >&2
   (cd "${ILUTEX_TREE}/apps/desktop" && pnpm install --frozen-lockfile && pnpm build)
-  cargo build -p ilutex-desktop -p ilutex-tray --manifest-path "${ILUTEX_TREE}/Cargo.toml" --release
+  cargo build -p ilutex-desktop -p ilutex-tray --manifest-path "${ILUTEX_TREE}/Cargo.toml" --release \
+    --features ilutex-desktop/custom-protocol
 fi
 
 mkdir -p "${BIN_DST}"
