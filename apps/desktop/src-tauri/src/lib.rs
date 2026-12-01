@@ -15,6 +15,18 @@ pub struct StatusDto {
     pub backend: String,
 }
 
+impl StatusDto {
+    fn from_persisted(s: api::Status, backend: &'static str) -> Self {
+        Self {
+            base_hex: s.base_hex,
+            brightness: s.brightness,
+            power: s.power,
+            mode: s.mode,
+            backend: backend.to_owned(),
+        }
+    }
+}
+
 /// Contrato de persistencia / hardware tras un trait.
 pub trait Backend: Send + Sync {
     /// Nombre mostrado en la UI (`real` o `mock`).
@@ -35,19 +47,20 @@ impl Backend for RealBackend {
     }
 
     fn status(&self) -> Result<StatusDto, String> {
-        let s = api::status().map_err(|e| e.to_string())?;
-        Ok(StatusDto {
-            base_hex: s.base_hex,
-            brightness: s.brightness,
-            power: s.power,
-            mode: s.mode,
-            backend: self.name().into(),
-        })
+        api::status()
+            .map_err(|e| e.to_string())
+            .map(|s| StatusDto::from_persisted(s, self.name()))
     }
 }
 
 struct MockBackend {
     inner: Mutex<StatusDto>,
+}
+
+fn lock_mock(inner: &Mutex<StatusDto>) -> Result<std::sync::MutexGuard<'_, StatusDto>, String> {
+    inner
+        .lock()
+        .map_err(|_| "mutex envenenado".to_string())
 }
 
 impl MockBackend {
@@ -71,7 +84,7 @@ impl Backend for MockBackend {
 
     fn set_color(&self, rgb: Rgb) -> Result<(), String> {
         let hex = format!("{:02x}{:02x}{:02x}", rgb.0, rgb.1, rgb.2);
-        let mut guard = self.inner.lock().map_err(|_| "mutex envenenado".to_string())?;
+        let mut guard = lock_mock(&self.inner)?;
         guard.base_hex = hex;
         guard.power = "on".into();
         guard.mode = "fijar".into();
@@ -79,8 +92,7 @@ impl Backend for MockBackend {
     }
 
     fn status(&self) -> Result<StatusDto, String> {
-        let guard = self.inner.lock().map_err(|_| "mutex envenenado".to_string())?;
-        Ok(guard.clone())
+        Ok(lock_mock(&self.inner)?.clone())
     }
 }
 
