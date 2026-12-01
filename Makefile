@@ -1,19 +1,15 @@
 .PHONY: lint test smoke build validate help i18n check-i18n check-version check-installed
 
 CARGO := cargo
-VERSION := $(shell sed -nE 's/^version *= *"([^"]+)".*/\1/p' Cargo.toml | head -1)
 PO_FILES := $(wildcard po/*.po)
-XGETTEXT_FLAGS := --language=Python --keyword=_ --keyword=N_ --from-code=UTF-8 \
-	--add-comments=TRANSLATORS --package-name=ilutex \
-	--package-version=$(VERSION) --msgid-bugs-address=https://github.com/Soluciones-Alexendros/ilutex/issues
 
 ##@ Calidad
 
-lint: ## fmt, clippy, rustdoc y py_compile
+lint: ## fmt, clippy, rustdoc y py_compile scripts
 	$(CARGO) fmt --check
 	$(CARGO) clippy --all-targets -- -D warnings
 	RUSTDOCFLAGS="-D warnings" $(CARGO) doc --no-deps
-	python3 -m py_compile gui/*.py
+	python3 -m py_compile scripts/*.py
 
 test: ## Tests unitarios (hilos 1: pidfile)
 	$(CARGO) test -- --test-threads=1
@@ -22,7 +18,8 @@ smoke: ## Binario, GUI y packaging
 	bash scripts/smoke.sh
 
 build: ## Binario release (artefacto)
-	$(CARGO) build --release
+	# custom-protocol embebe el front. Sin el feature, ilutex-gui abre devUrl.
+	$(CARGO) build --release --features ilutex-desktop/custom-protocol
 
 check-version: ## Verifica paridad Cargo npm tag CHANGELOG
 	bash scripts/check-version.sh
@@ -32,13 +29,11 @@ check-installed: ## Compara Cargo.toml con binarios/unidades/desktop instalados
 
 validate: lint test smoke check-version check-installed ## Fachada local = quality + test + smoke + version + installed
 
-i18n: ## Regenera po/ilutex.pot y compila los .mo en gui/locale
-	xgettext $(XGETTEXT_FLAGS) --output=po/ilutex.pot gui/*.py
-	msgmerge --quiet --update --backup=none po/es.po po/ilutex.pot
-	msgmerge --quiet --update --backup=none po/en.po po/ilutex.pot
+i18n: ## Regenera po/ desde el diccionario de la mesa TS
+	python3 scripts/check-i18n.py --write
 	@for po in $(PO_FILES); do \
 	  lang=$$(basename "$$po" .po); \
-	  dst="gui/locale/$$lang/LC_MESSAGES/ilutex.mo"; \
+	  dst="apps/desktop/locale/$$lang/LC_MESSAGES/ilutex.mo"; \
 	  mkdir -p "$$(dirname "$$dst")"; \
 	  msgfmt -c -o "$$dst" "$$po" && echo "    $$lang -> $$dst"; \
 	done

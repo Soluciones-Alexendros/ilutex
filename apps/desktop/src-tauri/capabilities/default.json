@@ -1,7 +1,19 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Ventana principal del spike: solo set_color y get_status",
+  "description": "Ventana principal: comandos de mesa de luz",
   "windows": ["main"],
-  "permissions": ["allow-set-color", "allow-get-status"]
+  "permissions": [
+    "allow-set-color",
+    "allow-get-status",
+    "allow-preview-scaled",
+    "allow-set-brightness",
+    "allow-run-animation",
+    "allow-stop-animation",
+    "allow-restore-color",
+    "allow-power-off",
+    "allow-get-prefs",
+    "allow-set-prefs",
+    "allow-permission-help"
+  ]
 }

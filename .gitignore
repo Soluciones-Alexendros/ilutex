@@ -17,3 +17,11 @@ npm/platforms/*/bin/
 # Artefactos de empaquetado npm
 npm/node_modules/
 npm/*.tgz
+
+# Salida de Vite y restos locales de makepkg / AUR (no son fuente)
+apps/desktop/dist/
+packaging/omarchy-pkgs/ilutex/pkg/
+packaging/omarchy-pkgs/ilutex/src/
+packaging/omarchy-pkgs/ilutex/*.pkg.tar.zst
+packaging/omarchy-pkgs/ilutex/*.tar.gz
+packaging/aur/*.tar.gz

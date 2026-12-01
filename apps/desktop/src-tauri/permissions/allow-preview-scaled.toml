@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-preview-scaled"
+description = "Permite preview_scaled"
+commands.allow = ["preview_scaled"]

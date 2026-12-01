@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-restore-color"
+description = "Permite restore_color"
+commands.allow = ["restore_color"]

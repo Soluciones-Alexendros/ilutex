@@ -4,6 +4,13 @@ La fuente de verdad son los tags y `git-cliff`. Resumen:
 
 ## [Unreleased]
 
+## [4.0.0] — (preparado, sin tag)
+
+- **Mesa Tauri:** sustituye la GUI Python GTK4; `ilutex-gui` enlaza el núcleo Rust; WebKitGTK 4.1.
+- **Bandeja:** `ilutex-gui --tray` re-ejecuta `ilutex-gui-tray` (SNI/Ayatana, sin WebKit residente).
+- **Empaquetado:** `.deb` vía `cargo-deb` (no bundler GStreamer de Tauri); sin PyGObject en runtime de producto.
+- **Migración:** preferencias leídas una vez desde GSettings/ficheros legacy hacia `~/.config/ilutex/settings.json`.
+
 ## [3.1.1] — 2026-11-18
 - **Instalador veraz.** Si la sección root (udev/sysusers/tmpfiles) falla, el
   script sale distinto de 0 y no imprime `OK:` (evita el falso positivo con

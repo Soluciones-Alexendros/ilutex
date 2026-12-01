@@ -123,16 +123,70 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Permite get_prefs",
+          "type": "string",
+          "const": "allow-get-prefs",
+          "markdownDescription": "Permite get_prefs"
+        },
+        {
           "description": "Enables the get_status command without any pre-configured scope.",
           "type": "string",
           "const": "allow-get-status",
           "markdownDescription": "Enables the get_status command without any pre-configured scope."
         },
         {
+          "description": "Permite permission_help",
+          "type": "string",
+          "const": "allow-permission-help",
+          "markdownDescription": "Permite permission_help"
+        },
+        {
+          "description": "Permite power_off",
+          "type": "string",
+          "const": "allow-power-off",
+          "markdownDescription": "Permite power_off"
+        },
+        {
+          "description": "Permite preview_scaled",
+          "type": "string",
+          "const": "allow-preview-scaled",
+          "markdownDescription": "Permite preview_scaled"
+        },
+        {
+          "description": "Permite restore_color",
+          "type": "string",
+          "const": "allow-restore-color",
+          "markdownDescription": "Permite restore_color"
+        },
+        {
+          "description": "Permite run_animation",
+          "type": "string",
+          "const": "allow-run-animation",
+          "markdownDescription": "Permite run_animation"
+        },
+        {
+          "description": "Permite set_brightness",
+          "type": "string",
+          "const": "allow-set-brightness",
+          "markdownDescription": "Permite set_brightness"
+        },
+        {
           "description": "Enables the set_color command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-color",
           "markdownDescription": "Enables the set_color command without any pre-configured scope."
+        },
+        {
+          "description": "Permite set_prefs",
+          "type": "string",
+          "const": "allow-set-prefs",
+          "markdownDescription": "Permite set_prefs"
+        },
+        {
+          "description": "Permite stop_animation",
+          "type": "string",
+          "const": "allow-stop-animation",
+          "markdownDescription": "Permite stop_animation"
         },
         {
           "description": "Denies the get_status command without any pre-configured scope.",

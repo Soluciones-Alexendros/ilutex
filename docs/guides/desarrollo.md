@@ -2,32 +2,19 @@
 
 Checklist ejecutable (en orden; la fachada es `make validate`):
 
-- [ ] `make lint` — fmt, clippy `--all-targets -D warnings`, rustdoc, `py_compile` de `gui/*.py`
-- [ ] `make test` — `cargo test -- --test-threads=1` (43 tests; los de pid usan `XDG_RUNTIME_DIR` temporal)
-- [ ] `make i18n` — regenera `po/ilutex.pot` y compila los `.mo` en `gui/locale/` (los tests de i18n los necesitan)
-- [ ] `python3 -m unittest discover -s gui/tests` — tests de la GUI (sin display ni hardware; el control D-Bus necesita `python3-gi` y `dbus-daemon`). En el job `quality` van con `ILUTEX_REQUIRE_GUI_SUITE=1` + `ILUTEX_GUI_TESTS=1` + `xvfb-run` (GTK4/Adw); sin el flag de suite `test_window_init` se omite (smoke no lo exige)
+- [ ] `make lint` — fmt, clippy `--all-targets -D warnings`, rustdoc, `py_compile` de `scripts/*.py`
+- [ ] `make test` — `cargo test -- --test-threads=1` (núcleo + mesa Tauri + bandeja)
+- [ ] `make i18n` — regenera `po/ilutex.pot` desde `apps/desktop/src/*.ts` y compila `.mo` opcionales en `apps/desktop/locale/`
+- [ ] `(cd apps/desktop && pnpm build)` — front de la mesa antes de `cargo build -p ilutex-desktop --release --features ilutex-desktop/custom-protocol` (sin el feature el binario abre `devUrl`)
 - [ ] `make check-i18n` — coherencia `.pot`/`.po` y sin cadenas sin traducir
 - [ ] `make smoke` — `./scripts/smoke.sh` (binario + GUI + packaging + tests unitarios)
 - [ ] `./scripts/install.sh` — orquesta CLI (udev/sudo) + GUI; `--release <tag>` descarga y verifica artefactos
 
 ## Calidad
 
-- **Tests de la GUI** (`gui/tests/`, `unittest` de stdlib): `python3 -m
-  unittest discover -s gui/tests`. Cubren `client` (con un binario fake en un
-  directorio ejecutable — ojo: algunos `/tmp` son `noexec`), `colors`,
-  `theme` (vía archivo, con GSettings aislado), `i18n` (catálogos `po/*.po`;
-  los que cargan `.mo` hacen skip si no se ejecutó `make i18n`), `compat`
-  (detección de distro con `/etc/os-release` emulado), los helpers de la
-  bandeja y el control D-Bus (`test_dbus_control.py`). Los
-  tests de bandeja hacen skip si Gtk3/Gio/cairo faltan o si Gtk4 ya está
-  cargado en el proceso (incompatibilidad GTK3/GTK4 documentada); en ese
-  caso corren aislados: `python3 -m unittest gui.tests.test_tray_helpers`.
-- **Control D-Bus**: `test_dbus_control.py` arranca un `dbus-daemon` de
-  sesión privado (nunca toca el bus del usuario) y comprueba el contrato de
-  `CONTROL_XML`, el despacho de `Toggle`/`Present`/`Quit` y `_llamar_control`
-  contra un servicio en otro proceso. Requiere `python3-gi` y
-  `dbus-daemon`; en CI (`ILUTEX_REQUIRE_DBUS=1`) su ausencia falla en vez
-  de saltarse la cobertura.
+- **Tests de la mesa**: `cargo test -p ilutex-desktop -p ilutex-tray`
+  (también dentro de `make test` y, si hay headers WebKit, de `make smoke`).
+  El job `desktop` los corre en CI. No hay paquete `gui/` ni unittest Python.
 - **Lints**: `Cargo.toml` activa `missing_docs` y el grupo
   `clippy::pedantic`; deben quedar limpios con
   `cargo clippy --all-targets -- -D warnings` (incluidos ejemplos y tests)
@@ -62,32 +49,26 @@ Checklist ejecutable (en orden; la fachada es `make validate`):
 Commits convencionales (`feat:`, `fix:`, `docs:`…). El CHANGELOG.md es un
 resumen curado a mano por release; las notas del release las genera GitHub
 (`generate_release_notes` en `release.yml`).
-La versión canónica vive en `Cargo.toml` y está espejada en
-`gui/__init__.py` (`__version__`) y `packaging/aur/PKGBUILD` (`pkgver`); el
-workflow `.github/workflows/version.yml` las sincroniza automáticamente en
-cada push a `main`: calcula el bump con `git-cliff --bumped-version` desde
-los commits convencionales desde el último tag y, si hay bump, actualiza las
-tres fuentes, abre un PR de release en auto-merge y crea el commit
-`chore(release)` y el tag `vX.Y.Z`. El push del tag (con el secret
-`RELEASE_PAT`) dispara Release y NPM por `on: push: tags: v*` (un push hecho
-con `GITHUB_TOKEN` no encadenaría workflows). Si falta `RELEASE_PAT`, el
-workflow termina en verde con un notice y no publica. El workflow de release
-verifica que el tag coincida con las tres fuentes. Los commits `chore` no
-bumpan (`skip` en `cliff.toml`).
-Si la GUI no puede importar el paquete, el fallback de versión es
-`desconocida` (nunca una cifra antigua inventada).
+La versión canónica vive en `crates/ilutex-cli/Cargo.toml`.
+`scripts/check-version.sh` la compara con `npm/package.json` y con la
+sección preparada del CHANGELOG: un tag distinto es una nota si esa
+sección coincide y un fallo si no. En cada push a `main`, `version.yml`
+calcula el bump con `git-cliff --bumped-version`. Si hay bump, escribe la
+versión en los `Cargo.toml` del workspace, en `npm/package.json` y en
+`pkgver` del PKGBUILD, y abre el PR `chore(release): prepara vX.Y.Z` en
+auto-merge. Tras el merge, el job `tag-after-merge` crea el tag `vX.Y.Z`.
+El push del tag (con el secret `RELEASE_PAT`) dispara Release y NPM por
+`on: push: tags: v*` (un push hecho con `GITHUB_TOKEN` no encadenaría
+workflows). Si falta `RELEASE_PAT`, el workflow termina en verde con un
+notice y no publica. Los commits `chore` no bumpan (`skip` en `cliff.toml`).
 
-## Bootstrap de la GUI (instalado vs checkout)
+## Mesa de luz
 
-Contrato único en `gui/__init__.py`:
-
-1. Los entrypoints llaman a `ensure_package` / `api(__file__)` para que
-   `import gui` funcione tanto con el paquete instalado como con
-   `python3 gui/main.py` suelto.
-2. Los módulos hermanos obtienen `load`, `log_exc` y `gettext_func` vía
-   `api(...)`; no reimplementan import/gettext/logging locales.
-3. `app_version()` espeja `Cargo.toml`; `UNKNOWN_VERSION` solo si falla la
-   importación del paquete.
+El binario es `ilutex-gui` (Tauri). El release embebe `apps/desktop/dist`
+solo con `--features ilutex-desktop/custom-protocol` (`make build` ya lo
+pasa). Sin ese feature la ventana pide `devUrl`. La bandeja es el binario
+aparte `ilutex-gui-tray`; `ilutex-gui --tray` lo ejecuta y no deja WebKit
+residente.
 
 
 ## Empaquetado y release

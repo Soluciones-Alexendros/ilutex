@@ -44,9 +44,8 @@ EXENTOS = {
 # Menciones heredadas permitidas (migración), verificadas para que sigan
 # existiendo: si alguien las borra, la migración se rompe en silencio.
 MIGRACION = [
-    ("src/state.rs", "keybackcon/state"),
-    ("src/animation.rs", "keybackcon/animation.pid"),
-    ("gui/client.py", "keybackcon/state"),
+    ("crates/ilutex-core/src/state.rs", "keybackcon/state"),
+    ("crates/ilutex-core/src/animation.rs", "keybackcon/animation.pid"),
     ("scripts/install-cli.sh", "keybackcon/state"),
 ]
 

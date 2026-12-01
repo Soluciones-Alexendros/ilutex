@@ -38,8 +38,20 @@ jobs:
           VER=8.30.0
           BASE="https://github.com/gitleaks/gitleaks/releases/download/v${VER}"
           TGZ="gitleaks_${VER}_linux_x64.tar.gz"
-          curl -sSfL "${BASE}/${TGZ}" -o "/tmp/${TGZ}"
-          curl -sSfL "${BASE}/gitleaks_${VER}_checksums.txt" -o /tmp/gitleaks_checksums.txt
+          # GitHub a veces responde 618 en el asset. curl --retry no lo cubre.
+          fetch() {
+            local url="$1" dest="$2" i
+            for i in 1 2 3 4 5; do
+              if curl -sSfL "$url" -o "$dest"; then
+                return 0
+              fi
+              echo "reintento ${i} descargando ${url}" >&2
+              sleep $((i * 2))
+            done
+            return 1
+          }
+          fetch "${BASE}/${TGZ}" "/tmp/${TGZ}"
+          fetch "${BASE}/gitleaks_${VER}_checksums.txt" /tmp/gitleaks_checksums.txt
           # sha256sum resuelve el basename relativo al CWD; el TGZ está en /tmp.
           ( cd /tmp && grep -F "${TGZ}" gitleaks_checksums.txt | sha256sum -c - )
           tar -xz -C /tmp -f "/tmp/${TGZ}" gitleaks
@@ -58,12 +70,22 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           components: rustfmt, clippy
+      - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
+        with:
+          version: 11.0.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Format
         run: cargo fmt --check
       - name: Clippy
-        run: cargo clippy --locked --all-targets -- -D warnings -W clippy::cognitive_complexity
+        # ilutex-desktop enlaza WebKit/GTK; su clippy vive en el job desktop.
+        # El núcleo y la bandeja (ksni, sin glib) siguen aquí (ADR 2).
+        run: cargo clippy --workspace --exclude ilutex-desktop --locked --all-targets -- -D warnings -W clippy::cognitive_complexity
       - name: Rustdoc
-        run: RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
+        run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --exclude ilutex-desktop --locked --no-deps
       - name: cargo audit
         run: |
           set -euo pipefail
@@ -78,11 +100,12 @@ jobs:
           set -euo pipefail
           # Pin 0.37.6 (2026-11-18): última estable en crates.io al cerrar H-10.
           cargo install cargo-tarpaulin --version 0.37.6 --locked
-          cargo tarpaulin --locked --fail-under 70 --timeout 120 \
+          cargo tarpaulin -p ilutex-core --locked --fail-under 70 --timeout 120 \
             --exclude-files 'packaging/*' \
+            --exclude-files 'apps/desktop/*' \
             --exclude-files 'examples/*' \
             --exclude-files 'benches/*' \
-            --exclude-files 'src/main.rs' \
+            --exclude-files 'crates/ilutex-cli/*' \
             --out Stdout
       - name: Lockfile alineado
         run: |
@@ -91,7 +114,7 @@ jobs:
           # de producción vacío. Cargo.lock MAY listar el árbol de
           # criterion (y solo ese) vía [dev-dependencies]; no se exige
           # un único [[package]].
-          VER_TOML=$(grep -m1 '^version' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')
+          VER_TOML=$(grep -m1 '^version' crates/ilutex-cli/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')
           VER_LOCK=$(awk '/^name = "ilutex"$/{getline; if ($1=="version" && $2=="="){gsub(/"/,"",$3); print $3; exit}}' Cargo.lock)
           test -n "$VER_LOCK"
           test "$VER_TOML" = "$VER_LOCK"
@@ -110,10 +133,10 @@ jobs:
                   text=True,
               )
           )
-          pkgs = [p for p in meta["packages"] if p["name"] == "ilutex"]
+          pkgs = [p for p in meta["packages"] if p["name"] == "ilutex-core"]
           if len(pkgs) != 1:
               print(
-                  f"FAIL: expected one ilutex package in metadata, got {len(pkgs)}",
+                  f"FAIL: expected one ilutex-core package in metadata, got {len(pkgs)}",
                   file=sys.stderr,
               )
               sys.exit(1)
@@ -144,53 +167,12 @@ jobs:
               )
               sys.exit(1)
           PY
-      - name: GUI py_compile
-        run: python3 -m py_compile gui/*.py
-      - name: GUI imports (stdlib / gi / cairo)
+      - name: Mesa TS (typecheck)
+        working-directory: apps/desktop
         run: |
           set -euo pipefail
-          python3 -m unittest scripts/test_check_gui_imports.py -v
-          python3 scripts/check-gui-imports.py
-      # H-04 / G-01 / G-05: pins en gui/requirements.txt (hashes reales).
-      # No relaja check-gui-imports: son referencia de bindings de distro.
-      - name: GUI pip-audit
-        run: |
-          set -euo pipefail
-          # Pin 2.10.1 (2026-11-18): última estable vista en PyPI al cerrar H-04.
-          # --disable-pip: requirements con hashes; no instalar/compilar
-          # PyGObject/pycairo (cairo.pc) solo para auditar pins en OSV/PyPI.
-          python3 -m pip install --user 'pip-audit==2.10.1'
-          python3 -m pip_audit --disable-pip -r gui/requirements.txt
-      - name: GUI pip-licenses
-        run: |
-          set -euo pipefail
-          python3 -m pip install --user 'pip-licenses==5.5.5'
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq \
-            build-essential \
-            python3-dev \
-            pkg-config \
-            libcairo2-dev \
-            libgirepository-2.0-dev \
-            libglib2.0-dev \
-            meson \
-            ninja-build \
-            cmake
-          VENV="${RUNNER_TEMP}/ilutex-gui-supply"
-          python3 -m venv "$VENV"
-          "$VENV/bin/pip" install -U pip setuptools wheel
-          "$VENV/bin/pip" install --require-hashes -r gui/requirements.txt
-          "$VENV/bin/pip" install 'pip-licenses==5.5.5'
-          "$VENV/bin/pip-licenses" \
-            --format=csv \
-            --output-file=gui/licenses.csv
-          grep -q 'PyGObject' gui/licenses.csv
-          grep -q 'pycairo' gui/licenses.csv
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: gui-licenses
-          path: gui/licenses.csv
-          if-no-files-found: error
+          pnpm install --frozen-lockfile
+          pnpm exec tsc --noEmit
       - name: Paquetes npm de plataforma
         run: python3 scripts/check-npm-platforms.py
       - name: Sin residuos del nombre anterior
@@ -201,49 +183,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq gettext
           python3 scripts/check-i18n.py --extract
-          for po in po/*.po; do
-            lang=$(basename "$po" .po)
-            mkdir -p "gui/locale/$lang/LC_MESSAGES"
-            msgfmt -c -o "gui/locale/$lang/LC_MESSAGES/ilutex.mo" "$po"
-          done
-      - name: GUI tests
-        env:
-          ILUTEX_REQUIRE_DBUS: "1"
-          ILUTEX_REQUIRE_GUI_SUITE: "1"
-          ILUTEX_GUI_TESTS: "1"
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq \
-            python3-gi \
-            gir1.2-glib-2.0 \
-            gir1.2-gtk-4.0 \
-            gir1.2-adw-1 \
-            dbus \
-            dbus-x11 \
-            xvfb \
-            util-linux
-          python3 -c "from gi.repository import Gio, GLib; print('GLib', GLib.MAJOR_VERSION, GLib.MINOR_VERSION)"
-          python3 -c "import gi; gi.require_version('Gtk', '4.0'); gi.require_version('Adw', '1'); from gi.repository import Gtk, Adw; print('GTK', Gtk.get_major_version(), Gtk.get_minor_version(), 'Adw OK')"
-          # G-04: HOME temporal + netns. `-r` (map-root-user) permite crear
-          # el namespace de red sin CAP_SYS_ADMIN en el userns inicial; el
-          # aislamiento pedido es el de `-n`. dbus-run-session dentro porque
-          # ILUTEX_REQUIRE_DBUS=1. xvfb se conserva para Adw.Application.
-          TMP_HOME=$(mktemp -d)
-          mkdir -p -m 700 "$TMP_HOME/run" "$TMP_HOME/config" "$TMP_HOME/cache" "$TMP_HOME/state"
-          export HOME="$TMP_HOME"
-          export XDG_RUNTIME_DIR="$TMP_HOME/run"
-          export XDG_CONFIG_HOME="$TMP_HOME/config"
-          export XDG_CACHE_HOME="$TMP_HOME/cache"
-          export XDG_STATE_HOME="$TMP_HOME/state"
-          export GDK_BACKEND=x11
-          # Ubuntu 24.04+ bloquea uid_map en userns sin perfil (AppArmor).
-          # Sin esto, `unshare -rn` sale con "write failed /proc/self/uid_map".
-          if [[ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]]; then
-            echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns >/dev/null
-          fi
-          unshare -rn xvfb-run -a dbus-run-session -- \
-            python3 -m unittest discover -s gui/tests -v
+          for po in po/*.po; do msgfmt -c -o /dev/null "$po"; done
       - name: shellcheck
         run: |
           set -euo pipefail
@@ -254,7 +194,6 @@ jobs:
             scripts/install-cli.sh scripts/install-gui.sh \
             scripts/smoke.sh scripts/check-installed.sh \
             scripts/check-version.sh scripts/test-install-root-fail.sh \
-            packaging/ilutex-gui \
             packaging/debian/postinst packaging/debian/prerm packaging/aur/PKGBUILD
       - name: desktop-file-validate
         run: |
@@ -269,9 +208,9 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-      - run: cargo test --locked -- --test-threads=1
+      - run: cargo test -p ilutex-core -p ilutex --locked -- --test-threads=1
       - name: Bench colores (ADR 10)
-        run: cargo run --release --example bench_colors
+        run: cargo run -p ilutex-core --release --locked --example bench_colors
 
   test-arm64:
     name: test-arm64
@@ -280,7 +219,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-      - run: cargo test --locked -- --test-threads=1
+      - run: cargo test -p ilutex-core -p ilutex --locked -- --test-threads=1
 
   msrv:
     name: msrv
@@ -289,7 +228,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dtolnay/rust-toolchain@4b54d2ecfeb0fc349341b7929a580d09d9e2479b # 1.87
-      - run: cargo test --locked -- --test-threads=1
+      - run: cargo test -p ilutex-core -p ilutex --locked -- --test-threads=1
 
   build:
     name: build
@@ -298,7 +237,9 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-      - run: cargo build --locked --release
+      # Solo el CLI. La mesa y la bandeja se construyen en el job desktop
+      # (WebKit/GTK). Smoke descarga ambos artefactos.
+      - run: cargo build -p ilutex --locked --release
       - name: Árbol sin cambios tras build --locked
         run: git diff --exit-code
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -309,7 +250,7 @@ jobs:
 
   smoke:
     name: smoke
-    needs: [build]
+    needs: [build, desktop]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -318,14 +259,17 @@ jobs:
         with:
           name: ilutex-linux
           path: target/release
-      - run: chmod +x target/release/ilutex
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ilutex-gui-linux
+          path: target/release
+      - run: chmod +x target/release/ilutex target/release/ilutex-gui target/release/ilutex-gui-tray
       - run: bash scripts/smoke.sh
       - name: Ayuda sale 0
         run: target/release/ilutex --help >/dev/null
 
-  # Spike Tauri Fase 0: fuera de ci-gate hasta decisión de producto.
-  desktop-spike:
-    name: desktop-spike
+  desktop:
+    name: desktop
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -336,10 +280,10 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            apps/desktop/src-tauri/target
-          key: desktop-spike-${{ runner.os }}-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock', 'apps/desktop/pnpm-lock.yaml') }}
+            target
+          key: desktop-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'apps/desktop/pnpm-lock.yaml') }}
           restore-keys: |
-            desktop-spike-${{ runner.os }}-
+            desktop-${{ runner.os }}-
       - name: Dependencias de compilación WebKit/GTK
         run: |
           set -euo pipefail
@@ -357,22 +301,39 @@ jobs:
           cache: pnpm
           cache-dependency-path: apps/desktop/pnpm-lock.yaml
       - name: Clippy y tests (crate desktop)
-        working-directory: apps/desktop/src-tauri
         run: |
           set -euo pipefail
-          cargo clippy --locked -- -D warnings
-          cargo test --locked
-      - name: Build .deb Tauri
+          cargo clippy -p ilutex-desktop --locked -- -D warnings
+          cargo test -p ilutex-desktop --locked
+      - name: Frontend mesa (Vite)
         working-directory: apps/desktop
+        run: pnpm install --frozen-lockfile && pnpm build
+      - name: Build release desktop + tray + cli
         run: |
           set -euo pipefail
-          pnpm install --frozen-lockfile
-          pnpm tauri build --bundles deb
+          # cargo-deb --no-build empaqueta los tres binarios; el CLI no
+          # se construye en el job build.
+          # custom-protocol embebe frontendDist. Sin el feature el binario
+          # release sigue pidiendo devUrl (localhost:1420).
+          cargo build -p ilutex -p ilutex-desktop -p ilutex-tray --locked --release \
+            --features ilutex-desktop/custom-protocol
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ilutex-gui-linux
+          path: |
+            target/release/ilutex-gui
+            target/release/ilutex-gui-tray
+          if-no-files-found: error
+      - name: cargo-deb producto
+        run: |
+          set -euo pipefail
+          cargo install cargo-deb --locked --version 3.0.0
+          cargo deb -p ilutex --no-build
       - name: Umbrales de tamaño (A7)
         run: |
           set -euo pipefail
-          bin=apps/desktop/src-tauri/target/release/ilutex-gui
-          deb=$(ls apps/desktop/src-tauri/target/release/bundle/deb/*.deb)
+          bin=target/release/ilutex-gui
+          deb=$(ls target/debian/ilutex_*.deb | head -1)
           sz_bin=$(stat -c%s "$bin")
           sz_deb=$(stat -c%s "$deb")
           echo "binario=${sz_bin} B; deb=${sz_deb} B"
@@ -384,7 +345,7 @@ jobs:
           # App y xwininfo deben compartir el mismo DISPLAY (dentro de xvfb-run).
           xvfb-run -a bash <<'XVFB'
           set -euo pipefail
-          ILUTEX_BACKEND=mock timeout 30s apps/desktop/src-tauri/target/release/ilutex-gui &
+          ILUTEX_BACKEND=mock timeout 30s target/release/ilutex-gui &
           pid=$!
           for i in $(seq 1 40); do
             if xwininfo -root -tree 2>/dev/null | grep -qiE 'ilutex|spike'; then
@@ -403,11 +364,11 @@ jobs:
         run: |
           set -euo pipefail
           cargo install cargo-audit --locked --version 0.23.0
-          (cd apps/desktop/src-tauri && cargo audit)
+          cargo audit
 
   ci-gate:
     name: ci-gate
-    needs: [quality, test, test-arm64, msrv, build, smoke]
+    needs: [quality, test, test-arm64, msrv, build, smoke, desktop]
     # No correr si el workflow entero se canceló: evita un ci-gate rojo fantasma.
     if: always() && !cancelled()
     permissions: {}

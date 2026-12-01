@@ -3,7 +3,8 @@
 [![CI](https://github.com/Soluciones-Alexendros/ilutex/actions/workflows/ci.yml/badge.svg)](https://github.com/Soluciones-Alexendros/ilutex/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Soluciones-Alexendros/ilutex)](https://github.com/Soluciones-Alexendros/ilutex/releases)
 ![Rust](https://img.shields.io/badge/rust-sin%20dependencias-orange)
-![GTK4](https://img.shields.io/badge/GUI-GTK4%20%2B%20Adwaita-blue)
+![WebKitGTK](https://img.shields.io/badge/GUI-WebKitGTK%203-blue)
+![Tauri](https://img.shields.io/badge/desktop-Tauri%202-violet)
 ![License](https://img.shields.io/badge/licencia-MIT-green)
 
 Fija la luz de tu teclado **AERO X16** en dos toques: elige color, ajusta
@@ -23,7 +24,7 @@ La mesa de luz vive también en la **bandeja del sistema**
    [release](https://github.com/Soluciones-Alexendros/ilutex/releases)
    (o el script local; ver abajo).
 2. Fija un color: `ilutex set ff7800`.
-3. Abre la mesa de luz: `ilutex-gui` (requiere GTK ≥ 4.14 y libadwaita ≥ 1.5).
+3. Abre la mesa de luz: `ilutex-gui` (requiere WebKitGTK 4.1 y GTK 3 en el host).
 
 ## Instalación
 
@@ -31,7 +32,7 @@ La mesa de luz vive también en la **bandeja del sistema**
    de cada [release](https://github.com/Soluciones-Alexendros/ilutex/releases)
    e instala con `sudo apt install ./ilutex_X.Y.Z-1_amd64.deb`
    (binario, GUI, icono, regla udev y unidades de usuario). Debian 12:
-   el CLI funciona; la mesa de luz nativa exige GTK ≥ 4.14 y libadwaita ≥ 1.5 (ver matriz).
+   el CLI funciona; la mesa Tauri exige WebKitGTK 4.1 (ver matriz).
 2. **Script local (`~/.local`):** `./scripts/install.sh` orquesta
    `install-cli.sh` (binario + udev/sysusers/tmpfiles; pide sudo) e
    `install-gui.sh` (mesa de luz, desktop, icono, unidades de usuario; sin
@@ -42,7 +43,7 @@ La mesa de luz vive también en la **bandeja del sistema**
    `SHA256SUMS`, verifica checksums y, si `gh` está autenticado, attestation).
 3. **npm (solo CLI):** `npm install -g ilutex` instala el binario
    precompilado (Linux x86_64/arm64) y, si el postinstalador lo permite, la
-   regla udev y unidades de usuario. **No** incluye la mesa de luz GTK ni
+   regla udev y unidades de usuario. **No** incluye la mesa de luz ni
    sus recursos. Omite udev con `ILUTEX_SKIP_UDEV=1`.
 4. **Arch (AUR):** el empaquetado existe en el árbol del repo; la publicación
    AUR y los checksums **no están verificados** en esta revisión. No uses
@@ -86,8 +87,8 @@ Matriz completa (probado / candidato / experimental / no soportado):
 ## Compatibilidad
 
 El CLI es un binario sin crates externos (sí depende de libc y del kernel).
-La mesa de luz necesita **GTK ≥ 4.14** y **libadwaita ≥ 1.5**. La bandeja
-(StatusNotifierItem vía Gio; host SNI del escritorio) es opcional y separada.
+La mesa de luz necesita **WebKitGTK 4.1** (Tauri). La bandeja
+(`ilutex-gui-tray`, SNI vía libayatana en hosts compatibles) es opcional y separada.
 
 | Distro | Instalación | CLI | GUI (GTK ≥ 4.14 · Adw ≥ 1.5) |
 |---|---|---|---|

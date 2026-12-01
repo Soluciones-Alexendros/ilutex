@@ -2,9 +2,12 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ilutex",
   "version": "0.1.0-spike",
-  "identifier": "org.alexendros.ilutex.desktop.spike",
+  "identifier": "org.alexendros.ilutex",
   "build": {
-    "frontendDist": "../src"
+    "beforeDevCommand": "pnpm run dev",
+    "beforeBuildCommand": "pnpm run build",
+    "devUrl": "http://localhost:1420",
+    "frontendDist": "../dist"
   },
   "app": {
     "withGlobalTauri": true,
@@ -16,9 +19,9 @@
     "windows": [
       {
         "label": "main",
-        "title": "ilutex (spike)",
-        "width": 420,
-        "height": 280
+        "title": "iLutex",
+        "width": 460,
+        "height": 720
       }
     ]
   },

@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-set-brightness"
+description = "Permite set_brightness"
+commands.allow = ["set_brightness"]

@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-get-prefs"
+description = "Permite get_prefs"
+commands.allow = ["get_prefs"]

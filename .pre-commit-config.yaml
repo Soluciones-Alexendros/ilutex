@@ -36,7 +36,6 @@ repos:
           scripts/check-installed.sh
           scripts/check-version.sh
           scripts/test-install-root-fail.sh
-          packaging/ilutex-gui
           packaging/debian/postinst
           packaging/debian/prerm
           packaging/aur/PKGBUILD'

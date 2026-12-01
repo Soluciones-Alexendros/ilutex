@@ -4,7 +4,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cargo_version=$(sed -nE 's/^version *= *"([^"]+)".*/\1/p' "${REPO_DIR}/Cargo.toml" | head -1)
+cargo_version=$(sed -nE 's/^version *= *"([^"]+)".*/\1/p' "${REPO_DIR}/crates/ilutex-cli/Cargo.toml" | head -1)
 [ -n "$cargo_version" ] || { echo "FALLO: Cargo.toml sin versión" >&2; exit 1; }
 
 fail=0

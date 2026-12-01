@@ -12,7 +12,7 @@ sin certificación), **no soportado** (excluido del alcance anunciado).
 ## Ejes distintos
 
 1. Ejecutable CLI y dependencias del sistema.
-2. GUI (GTK ≥ 4.14 / libadwaita ≥ 1.5).
+2. Mesa Tauri (`ilutex-gui`): WebKitGTK 4.1 y GTK 3. No usa GTK 4 ni libadwaita.
 3. Bandeja, D-Bus, autostart y autorización de sesión.
 4. Protocolo HID con el teclado AERO X16 admitido.
 
@@ -20,23 +20,24 @@ sin certificación), **no soportado** (excluido del alcance anunciado).
 
 | Familia | Versión | CLI | GUI | Canal | Estado |
 |---|---|---|---|---|---|
-| Debian | 12 | Sí | No (GTK &lt; 4.14; Adw 1.2 &lt; 1.5) | `.deb` / script | CLI **candidato**; GUI **no soportada** (exclusión ratificada; no hay vía GTK3) |
-| Debian | 13 | Sí | Si GTK ≥ 4.14 y Adw ≥ 1.5 | `.deb` | **candidato** |
-| Ubuntu | 22.04 | Sí | No (GTK &lt; 4.14) | `.deb` / script | CLI **candidato**; GUI **no soportada** |
-| Ubuntu | 24.04 | Sí | Si GTK ≥ 4.14 y Adw ≥ 1.5 | `.deb` | **candidato** |
-| Ubuntu | 26.04 | Sí | Si GTK ≥ 4.14 y Adw ≥ 1.5 | `.deb` | **candidato** |
-| Fedora | Versión registrada en la release | Sí | Si GTK ≥ 4.14 y Adw ≥ 1.5 | script / RPM futuro | **candidato**, empaquetado RPM **no verificado** |
-| Arch Linux | Snapshot de repos registrado | Sí | Si GTK ≥ 4.14 y Adw ≥ 1.5 | AUR / nativo | **candidato**; AUR **no anunciado** hasta checksum y chroot |
+| Debian | 12 | Sí | Candidata (WebKitGTK 4.1 en el archivo; no ejecutada en esta rama) | `.deb` / script | CLI **candidato**; GUI **candidato** |
+| Debian | 13 | Sí | Candidata (WebKitGTK 4.1; compilación local, sin instalación de distro acreditada) | `.deb` | **candidato** |
+| Ubuntu | 22.04 | Sí | Candidata (`libwebkit2gtk-4.1-0` en jammy-updates; no ejecutada en esta rama) | `.deb` / script | CLI **candidato**; GUI **candidato** |
+| Ubuntu | 24.04 | Sí | Candidata (WebKitGTK 4.1) | `.deb` | **candidato** |
+| Ubuntu | 26.04 | Sí | Candidata (WebKitGTK 4.1) | `.deb` | **candidato** |
+| Fedora | Versión registrada en la release | Sí | Candidata si el repo tiene WebKitGTK 4.1 | script / RPM futuro | **candidato**, empaquetado RPM **no verificado** |
+| Arch Linux | Snapshot de repos registrado | Sí | Candidata (webkit2gtk-4.1) | AUR / nativo | **candidato**; AUR **no anunciado** hasta checksum y chroot |
 | openSUSE | — | — | — | — | **fuera del alcance** anunciado en esta revisión |
 
 ## Bibliotecas gráficas
 
-Mínimo de la mesa de luz: **GTK ≥ 4.14** y **libadwaita ≥ 1.5**
-(`Adw.ToolbarView`, `Adw.PreferencesDialog`, `Adw.AlertDialog`). El
-preflight (`gui/preflight.py`) rechaza versiones menores con mensaje
-explícito. Sin capa paralela de widgets para Adw 1.2 en este cierre. La
-bandeja (SNI vía Gio + GTK3 para el menú) es dependencia separada y
-opcional: sin host StatusNotifier la ventana sigue siendo usable.
+Mínimo de la mesa de luz: **WebKitGTK 4.1** (`libwebkit2gtk-4.1-0`) y
+**GTK 3** (`libgtk-3-0`). El `.deb` de `cargo-deb` los declara en
+`Depends`. No hay preflight GTK 4 ni libadwaita: `gui/` se retiró.
+La bandeja (`ilutex-gui-tray`, crate `ilutex-tray`) habla StatusNotifier
+por D-Bus con el feature `ayatana` de `ksni` (protocolo, no enlaza
+libayatana). Sin host StatusNotifier la ventana sigue siendo usable.
+`libayatana-appindicator3-1` queda en `Recommends`.
 
 ## Arquitecturas
 
@@ -56,10 +57,11 @@ Waybar automáticamente. Esta estabilización no lo pasa a soportado.
 
 ## Alcance ratificado en la estabilización
 
-- Debian 12: la mesa de luz queda fuera de soporte. El preflight que
-  rechaza GTK &lt; 4.14 y libadwaita 1.2 no es una compatibilidad pendiente
-  de recuperar en este cierre.
-- Ubuntu 22.04: el CLI es candidato. La GUI no está soportada (GTK &lt; 4.14).
+- Debian 12 y Ubuntu 22.04: la exclusión por GTK 4.14 / libadwaita ya no
+  aplica. La mesa es candidata vía WebKitGTK 4.1; esta rama no la ejecutó
+  en esas distros, así que no pasa a **probado**.
+- Ubuntu 22.04: el CLI sigue en candidato. La GUI también, no como soporte
+  certificado.
 - Varios usuarios: la exclusión mutua del candado en `/run/ilutex`
   (ADR 13) es el contrato. No se anuncia una política distinta de «sesión
   gráfica activa» mientras el dispositivo siga gobernado por `uaccess`.

@@ -7,25 +7,9 @@ say() { printf '%s\n' "$*"; }
 ok() { say "  ok: $*"; }
 bad() { say "  FALLO: $*"; fail=1; }
 
-# Python con PyGObject (misma idea que packaging/ilutex-gui): el PATH puede
-# tener mise/pyenv sin gi. Vacío → no hay candidato.
-find_python_gi() {
-  local cand
-  for cand in "${ILUTEX_PYTHON:-}" python3 /usr/bin/python3 python; do
-    [ -n "$cand" ] || continue
-    command -v "$cand" >/dev/null 2>&1 || continue
-    if "$cand" -c 'import gi' >/dev/null 2>&1; then
-      printf '%s\n' "$cand"
-      return 0
-    fi
-  done
-  return 1
-}
-PY_GI="$(find_python_gi || true)"
-
 say "==> ilutex smoke"
 if [ ! -x "${REPO_DIR}/target/release/ilutex" ]; then
-  cargo build --release --manifest-path "${REPO_DIR}/Cargo.toml" >/dev/null
+  cargo build -p ilutex --locked --release --manifest-path "${REPO_DIR}/Cargo.toml" >/dev/null
 fi
 
 if "${REPO_DIR}/target/release/ilutex" --version >/dev/null; then
@@ -46,10 +30,21 @@ else
   bad "check-installed en PATH"
 fi
 
-if python3 -m py_compile "${REPO_DIR}/gui/control_panel.py"; then
-  ok "GUI compila"
+if [ -x "${REPO_DIR}/target/release/ilutex-gui" ]; then
+  ok "ilutex-gui release"
 else
-  bad "GUI"
+  bad "falta target/release/ilutex-gui (ejecuta make build tras pnpm build)"
+fi
+if [ -x "${REPO_DIR}/target/release/ilutex-gui-tray" ]; then
+  ok "ilutex-gui-tray release"
+else
+  bad "falta ilutex-gui-tray"
+fi
+if ! rg -q 'pkexec|Command::new\("sudo"\)' "${REPO_DIR}/apps/desktop/src-tauri/src" \
+  --glob '!permissions.rs' 2>/dev/null; then
+  ok "mesa sin pkexec/sudo"
+else
+  bad "pkexec/sudo en apps/desktop"
 fi
 
 if ! command -v desktop-file-validate >/dev/null 2>&1; then
@@ -138,12 +133,12 @@ fi
 
 # La instalación local reescribe las rutas /usr/bin de las unidades; el
 # placeholder __ILUTEX_BIN__ pertenece a las plantillas de npm.
-if grep -q 's|/usr/bin/ilutex-gui|' "${REPO_DIR}/scripts/install-gui.sh" \
-  && grep -q 's|/usr/bin/ilutex|' "${REPO_DIR}/scripts/install-gui.sh" \
+if grep -q 'ilutex-gui-tray' "${REPO_DIR}/scripts/install-gui.sh" \
+  && grep -q 'ilutex-tray.service' "${REPO_DIR}/scripts/install-gui.sh" \
   && grep -q '__ILUTEX_BIN__' "${REPO_DIR}/npm/install.js"; then
-  ok "install-gui.sh reescribe unidades a ~/.local/bin"
+  ok "install-gui.sh instala mesa Tauri + bandeja"
 else
-  bad "install-gui.sh reescritura de unidades"
+  bad "install-gui.sh Tauri"
 fi
 
 # Bandeja: una unidad de usuario y una sola fuente de arranque.
@@ -154,9 +149,8 @@ else
   bad "systemd tray"
 fi
 
-if grep -q 'enable_unit ilutex-tray.service' "${REPO_DIR}/scripts/install-gui.sh" \
-  && grep -q 'ilutex-tray.desktop' "${REPO_DIR}/scripts/install-gui.sh" \
-  && grep -q 'TRAY_UNIT' "${REPO_DIR}/gui/settings.py"; then
+if grep -q 'ilutex-tray.service' "${REPO_DIR}/scripts/install-gui.sh" \
+  && grep -q 'TRAY_UNIT' "${REPO_DIR}/apps/desktop/src-tauri/src/autostart.rs"; then
   ok "bandeja con una sola fuente de arranque"
 else
   bad "bandeja: fuentes de arranque"
@@ -204,64 +198,11 @@ else
 fi
 rm -rf "$stage_dir"
 
-# G-02: pkexec solo con rutas absolutas allowlistadas; sin sh -c.
-# shellcheck disable=SC2088
-if grep -q 'def udev_install_argv' "${REPO_DIR}/gui/client.py" \
-  && grep -qF 'UDEV_PACKAGED_SRC = "/usr/lib/udev/rules.d/70-ilutex.rules"' \
-    "${REPO_DIR}/gui/client.py" \
-  && grep -qF 'PKEXEC_BIN = "/usr/bin/pkexec"' "${REPO_DIR}/gui/client.py" \
-  && grep -q 'udev_pkexec_commands' "${REPO_DIR}/gui/window.py" \
-  && ! grep -qF '["pkexec", "sh", "-c"' "${REPO_DIR}/gui/client.py" \
-  && ! grep -qF '~/.local/share/ilutex/70-ilutex.rules' \
-    "${REPO_DIR}/gui/window.py"; then
-  ok "udev pkexec usa argv absoluto allowlistado"
+if ! rg -q 'pkexec|Command::new\("sudo"\)' "${REPO_DIR}/apps/desktop/src-tauri/src" \
+  --glob '!permissions.rs' 2>/dev/null; then
+  ok "mesa Tauri sin pkexec"
 else
-  bad "udev pkexec argv"
-fi
-
-# Comprobación dinámica: argv absoluto + rechazo si el hash no coincide.
-if (
-  cd "${REPO_DIR}" && python3 -c '
-from unittest import mock
-from gui.client import (
-    INSTALL_BIN,
-    PKEXEC_BIN,
-    UDEVADM_BIN,
-    UDEV_DEST,
-    UDEV_PACKAGED_SRC,
-    UDEV_PKEXEC_ALLOWED_PATHS,
-    UDEV_RULES_SHA256,
-    udev_install_argv,
-    udev_pkexec_argv_ok,
-    udev_pkexec_commands,
-    udev_rules_digest,
-)
-import os
-packaged = os.path.join("packaging", "udev", "70-ilutex.rules")
-assert udev_rules_digest(packaged) == UDEV_RULES_SHA256
-with mock.patch("gui.client.udev_source_verified", return_value=False):
-    assert udev_install_argv() is None
-    assert udev_pkexec_commands() is None
-with mock.patch("gui.client.udev_source_verified", return_value=True):
-    cmds = udev_pkexec_commands()
-assert cmds is not None and len(cmds) == 3
-assert cmds[0] == [
-    PKEXEC_BIN, INSTALL_BIN, "-m", "0644", UDEV_PACKAGED_SRC, UDEV_DEST
-]
-assert cmds[1] == [PKEXEC_BIN, UDEVADM_BIN, "control", "--reload"]
-assert cmds[2] == [
-    PKEXEC_BIN, UDEVADM_BIN, "trigger", "--subsystem-match=hidraw"
-]
-for cmd in cmds:
-    assert udev_pkexec_argv_ok(cmd)
-    for arg in cmd:
-        if arg.startswith("/"):
-            assert arg in UDEV_PKEXEC_ALLOWED_PATHS
-'
-); then
-  ok "udev_install_argv absoluto y con hash"
-else
-  bad "udev_install_argv"
+  bad "pkexec en apps/desktop"
 fi
 
 # Los paquetes de plataforma de npm deben exportar el binario que declaran.
@@ -313,49 +254,11 @@ else
   bad "test.sh de la receta"
 fi
 
-gui_fail=0
-for py in "${REPO_DIR}"/gui/*.py; do
-  if ! python3 -m py_compile "$py"; then
-    gui_fail=1
-  fi
-done
-if [ "$gui_fail" -eq 0 ]; then
-  ok "GUI completa compila (gui/*.py)"
-else
-  bad "GUI completa"
-fi
-
-# Suite unitaria de la GUI: intérprete con gi (no el python3 del PATH a ciegas).
-# Sin PyGObject → not_run explícito (no skip silencioso ni fallo).
-if [ -z "$PY_GI" ]; then
-  say "  not_run: sin PyGObject (unittest GUI)"
-elif (cd "${REPO_DIR}" && "$PY_GI" -m unittest discover -s gui/tests); then
-  ok "tests unitarios GUI (unittest via ${PY_GI})"
-else
-  bad "tests unitarios GUI"
-fi
-
-if python3 -c 'import sys; from xml.dom import minidom; minidom.parse(sys.argv[1])' "${REPO_DIR}/gui/org.alexendros.ilutex.gschema.xml"; then
+if python3 -c 'import sys; from xml.dom import minidom; minidom.parse(sys.argv[1])' \
+  "${REPO_DIR}/packaging/glib/org.alexendros.ilutex.gschema.xml"; then
   ok "schema XML válido (minidom)"
 else
   bad "schema XML"
-fi
-if command -v xmllint >/dev/null 2>&1; then
-  if xmllint --noout "${REPO_DIR}/gui/org.alexendros.ilutex.gschema.xml"; then
-    ok "schema XML válido (xmllint)"
-  else
-    bad "schema xmllint"
-  fi
-else
-  ok "xmllint no disponible, omitido"
-fi
-
-if ! command -v glib-compile-schemas >/dev/null 2>&1; then
-  ok "glib-compile-schemas no disponible, omitido"
-elif glib-compile-schemas --strict --dry-run "${REPO_DIR}/gui"; then
-  ok "schema compila (--strict --dry-run)"
-else
-  bad "schema"
 fi
 
 if python3 "${REPO_DIR}/scripts/check-i18n.py"; then
@@ -377,58 +280,21 @@ else
   ok "msgfmt no disponible, catálogos sin compilar (omitido)"
 fi
 
-if python3 "${REPO_DIR}/gui/main.py" --help >/dev/null 2>&1; then
-  ok "gui/main.py --help exit 0"
+# ilutex-desktop enlaza WebKit. El job smoke no instala esos headers;
+# el job desktop ya ejecutó el mismo cargo test. Con headers, sí corre.
+hay_headers_webkit() {
+  command -v pkg-config >/dev/null 2>&1 && pkg-config --exists glib-2.0 webkit2gtk-4.1
+}
+desk_log="$(mktemp)"
+if ! hay_headers_webkit; then
+  ok "sin headers WebKit; tests de la mesa los corre el job desktop (omitido)"
+elif cargo test -p ilutex-desktop -p ilutex-tray --locked --manifest-path "${REPO_DIR}/Cargo.toml" -- --test-threads=1 >"$desk_log" 2>&1; then
+  ok "tests unitarios desktop/tray"
 else
-  bad "gui/main.py --help"
+  bad "tests desktop/tray"
+  tail -n 40 "$desk_log" >&2 || true
 fi
-
-gui_ver="$(python3 "${REPO_DIR}/gui/main.py" --version 2>/dev/null || true)"
-if [[ "$gui_ver" == ilutex-gui\ * ]]; then
-  ok "gui/main.py --version (${gui_ver})"
-else
-  bad "gui/main.py --version"
-fi
-
-launcher_ver="$(
-  ILUTEX_GUI_DIR="${REPO_DIR}/gui" bash "${REPO_DIR}/packaging/ilutex-gui" --version 2>/dev/null || true
-)"
-if [[ "$launcher_ver" == ilutex-gui\ * ]]; then
-  ok "packaging/ilutex-gui --version (${launcher_ver})"
-else
-  bad "packaging/ilutex-gui --version"
-fi
-
-if [ -z "$PY_GI" ]; then
-  say "  not_run: sin PyGObject (tray selftest)"
-elif "$PY_GI" -c "import gi; gi.require_version('Gtk','3.0'); from gi.repository import Gio, Gtk" >/dev/null 2>&1; then
-  tray_ok=0
-  # Preferir Xvfb: un DISPLAY heredado sin servidor real provoca segfaults GTK.
-  mkdir -p "${REPO_DIR}/.pytest-bin"
-  if command -v xvfb-run >/dev/null 2>&1; then
-    if env -u WAYLAND_DISPLAY -u DISPLAY TMPDIR="${REPO_DIR}/.pytest-bin" \
-         GDK_BACKEND=x11 xvfb-run -a "$PY_GI" "${REPO_DIR}/gui/tray_selftest.py"; then
-      ok "tray selftest (xvfb via ${PY_GI})"
-      tray_ok=1
-    else
-      say "  aviso: tray selftest (xvfb) no disponible en este entorno"
-      tray_ok=1
-    fi
-  elif [ -n "${DISPLAY:-}" ]; then
-    if env -u WAYLAND_DISPLAY GDK_BACKEND=x11 "$PY_GI" "${REPO_DIR}/gui/tray_selftest.py"; then
-      ok "tray selftest (via ${PY_GI})"
-      tray_ok=1
-    else
-      say "  aviso: tray selftest falló con DISPLAY=${DISPLAY}"
-      tray_ok=1
-    fi
-  fi
-  if [ "$tray_ok" -eq 0 ]; then
-    say "  aviso: sin display usable ni Xvfb, tray selftest omitido"
-  fi
-else
-  say "  aviso: sin Gtk3/Gio, tray selftest omitido"
-fi
+rm -f "$desk_log"
 
 # Instalador con sudo falso: debe salir 1–2 sin "OK:" (falso positivo root).
 if bash "${REPO_DIR}/scripts/test-install-root-fail.sh"; then
