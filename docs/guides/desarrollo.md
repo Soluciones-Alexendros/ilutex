@@ -5,7 +5,7 @@ Checklist ejecutable (en orden; la fachada es `make validate`):
 - [ ] `make lint` — fmt, clippy `--all-targets -D warnings`, rustdoc, `py_compile` de `scripts/*.py`
 - [ ] `make test` — `cargo test -- --test-threads=1` (núcleo + mesa Tauri + bandeja)
 - [ ] `make i18n` — regenera `po/ilutex.pot` desde `apps/desktop/src/*.ts` y compila `.mo` opcionales en `apps/desktop/locale/`
-- [ ] `(cd apps/desktop && pnpm build)` — front de la mesa antes de `cargo build -p ilutex-desktop`
+- [ ] `(cd apps/desktop && pnpm build)` — front de la mesa antes de `cargo build -p ilutex-desktop --release --features ilutex-desktop/custom-protocol` (sin el feature el binario abre `devUrl`)
 - [ ] `make check-i18n` — coherencia `.pot`/`.po` y sin cadenas sin traducir
 - [ ] `make smoke` — `./scripts/smoke.sh` (binario + GUI + packaging + tests unitarios)
 - [ ] `./scripts/install.sh` — orquesta CLI (udev/sudo) + GUI; `--release <tag>` descarga y verifica artefactos

@@ -18,7 +18,7 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
-ilutex = { path = "../ilutex-core", package = "ilutex-core" }
+ilutex = { path = "../ilutex-core", package = "ilutex-core", version = "4.0.0" }
 
 [package.metadata.deb]
 name = "ilutex"

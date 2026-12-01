@@ -1,11 +1,17 @@
 # Matriz `gui/tests` → mesa Tauri (D10)
 
-Histórico: la suite Python GTK4 vivía en `gui/tests/` (retirada en 4.0.0).
+`gui/tests/` se retiró con la GUI Python. No queda runtime `python3-gi`.
+La cobertura que sigue viva está en Rust y en `scripts/smoke.sh`.
 
-La cobertura equivalente hoy está en:
+| Antes (`gui/tests`) | Ahora | Estado |
+|---|---|---|
+| Cliente, permisos, mensajes de udev | `apps/desktop/src-tauri/src/permissions.rs` | tests del módulo |
+| Ajustes y esquema | `apps/desktop/src-tauri/src/prefs.rs` | tests del módulo |
+| Autostart de la bandeja | `apps/desktop/src-tauri/src/autostart.rs` | tests del módulo |
+| Lanzar la CLI (animación, stop, restore) | `apps/desktop/src-tauri/src/cli_spawn.rs` | tests del módulo |
+| Comandos de la mesa | `apps/desktop/src-tauri/src/lib.rs` | tests del módulo |
+| Bandeja SNI | `crates/ilutex-tray` | sin `#[test]`; el job `desktop` la compila y `scripts/smoke.sh` comprueba unidad, `Exec` y ausencia de `pkexec` |
+| Empaquetado, udev, systemd, i18n | `scripts/smoke.sh` | smoke |
+| Vista previa / colores Python | `ilutex-core` (`color`, `hsv`) + `apps/desktop/src/preview.ts` | el núcleo tiene tests; el canvas TS no tiene suite propia |
 
-- `apps/desktop/src-tauri` — comandos Tauri, prefs, permisos, autostart (`cargo test -p ilutex-desktop`).
-- `crates/ilutex-tray` — menú SNI y delegación al CLI (`cargo test -p ilutex-tray` / smoke).
-- `scripts/smoke.sh` — empaquetado, systemd, i18n y binarios release.
-
-Matriz detallada de casos heredados: ver commits previos a la retirada de `gui/`.
+Los casos Python que no tienen fila aquí se descartaron con `gui/`. No se reescriben.

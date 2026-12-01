@@ -4,14 +4,14 @@
 
 | Job | Qué hace |
 | --- | -------- |
-| `quality` | `gitleaks` CLI (binario pinado + checksum SHA256) + `gitleaks/gitleaks-action` pinado por SHA si existe el secret `GITLEAKS_LICENSE` (requerido en orgs); `cargo fmt --check`; `clippy --all-targets -D warnings` (+ `clippy::cognitive_complexity`); rustdoc `-D warnings`; `cargo audit` (versión pinada); `cargo tarpaulin --fail-under 70` (pinado; excluye `packaging/`/`examples/`/`benches/`/`crates/ilutex-cli/*`); lockfile: versión `ilutex-core` alineada y `[dependencies]` vacío (ADR 2; el lock MAY incluir el árbol de `criterion` en `[dev-dependencies]`); `pnpm tsc` (mesa TS); `py_compile scripts/*.py`; shellcheck; i18n (`check-i18n.py`, msgfmt) |
-| `test` | `cargo test --locked -- --test-threads=1` y `cargo run --release --example bench_colors` (sale 0; sin umbral de tiempo) |
-| `test-arm64` | `cargo test --locked` en `ubuntu-24.04-arm` (entra en `ci-gate`) |
-| `build` | `cargo build --release --locked` y artefacto del binario |
-| `smoke` | `scripts/smoke.sh`: `--version`/`--help`, GUI, udev, systemd, i18n, schema |
-| `ci-gate` | Agrega `quality` + `test` + `test-arm64` + `msrv` + `build` + `smoke`; falla si alguno no es `success` o si el PR lleva etiqueta `hold` |
-
-El job extra `msrv` comprueba toolchain 1.87. No es required-name del canon; se conserva porque el crate declara `rust-version = "1.87"`.
+| `quality` | `gitleaks` CLI (binario pinado + checksum SHA256) + `gitleaks/gitleaks-action` pinado por SHA si existe el secret `GITLEAKS_LICENSE` (requerido en orgs); `cargo fmt --check`; `clippy --workspace --exclude ilutex-desktop --all-targets -D warnings` (+ `clippy::cognitive_complexity`); rustdoc `-D warnings` con la misma exclusión; `cargo audit` (versión pinada); `cargo tarpaulin --fail-under 70` (pinado; solo `-p ilutex-core`); lockfile: versión `ilutex` alineada y `[dependencies]` de `ilutex-core` vacío (ADR 2; el lock incluye el árbol Tauri); `pnpm tsc` (mesa TS, pnpm 11 con `allowBuilds` de esbuild); `py_compile scripts/*.py`; shellcheck; i18n (`check-i18n.py --extract`, msgfmt) |
+| `test` | `cargo test -p ilutex-core -p ilutex --locked -- --test-threads=1` y `cargo run -p ilutex-core --release --locked --example bench_colors` |
+| `test-arm64` | Igual que `test` en `ubuntu-24.04-arm`, sin WebKit (entra en `ci-gate`) |
+| `msrv` | `cargo test -p ilutex-core -p ilutex --locked` con Rust 1.87 (entra en `ci-gate`) |
+| `build` | `cargo build -p ilutex --locked --release` y artefacto `ilutex-linux` |
+| `desktop` | apt WebKit/GTK, clippy y tests de `ilutex-desktop`, Vite, release de CLI+mesa+bandeja con `--features ilutex-desktop/custom-protocol` (embebe el front), `cargo-deb`, umbrales de tamaño, ventana mock en Xvfb, `cargo audit`. Sube `ilutex-gui-linux` |
+| `smoke` | Necesita `build` y `desktop`. `scripts/smoke.sh` sobre los binarios descargados |
+| `ci-gate` | Agrega `quality` + `test` + `test-arm64` + `msrv` + `build` + `smoke` + `desktop`; falla si alguno no es `success` o si el PR lleva etiqueta `hold` |
 
 Disparadores: `pull_request` (todas las ramas), `push` solo a `main`, y `workflow_dispatch`. Así un push a la rama de un PR no abre un segundo run paralelo al del evento `pull_request`. La concurrencia agrupa por SHA del head.
 

@@ -1,405 +1,79 @@
 # SOME DESCRIPTIVE TITLE.
-# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# Copyright (C) 2026 ilutex contributors
 # This file is distributed under the same license as the ilutex package.
-# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
-#
-#, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: ilutex 3.1.1\n"
-"Report-Msgid-Bugs-To: https://github.com/Soluciones-Alexendros/ilutex/"
-"issues\n"
-"POT-Creation-Date: 2026-11-18 22:26+0100\n"
-"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Project-Id-Version: ilutex 4.0.0\n"
+"Report-Msgid-Bugs-To: https://github.com/Soluciones-Alexendros/ilutex/issues\n"
+"POT-Creation-Date: 2026-12-01 17:07+0100\n"
+"PO-Revision-Date: 2026-12-01 17:07+0100\n"
+"Last-Translator: Alexendros <operaciones@alexendros.dev>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: gui/backend.py:220
-msgid "The animation ended as it started"
+#: apps/desktop/src/i18n.ts (Autostart)
+msgid "Launch tray at login"
 msgstr ""
 
-#: gui/backend.py:228
-#, python-brace-format
-msgid "unknown intent: {kind}"
+#: apps/desktop/src/i18n.ts (Backend)
+msgid "Backend"
 msgstr ""
 
-#: gui/client.py:261 gui/client.py:355
-#, python-brace-format
-msgid "Cannot find the binary ({bin}). Install it first."
-msgstr ""
-
-#: gui/client.py:266
-msgid "The keyboard took too long to respond."
-msgstr ""
-
-#: gui/client.py:268 gui/client.py:360
-#, python-brace-format
-msgid "The keyboard did not respond: {e}"
-msgstr ""
-
-#: gui/client.py:274
-#, python-brace-format
-msgid "The keyboard did not respond (code {code})."
-msgstr ""
-
-#: gui/colors.py:20
-msgid "White"
-msgstr ""
-
-#: gui/colors.py:21
-msgid "Tungsten"
-msgstr ""
-
-#: gui/colors.py:22
-msgid "Orange"
-msgstr ""
-
-#: gui/colors.py:23
-msgid "Red"
-msgstr ""
-
-#: gui/colors.py:24
-msgid "Pink"
-msgstr ""
-
-#: gui/colors.py:25
-msgid "Purple"
-msgstr ""
-
-#: gui/colors.py:26
-msgid "Ultraviolet"
-msgstr ""
-
-#: gui/colors.py:27
-msgid "Blue"
-msgstr ""
-
-#: gui/colors.py:28
-msgid "Cyan"
-msgstr ""
-
-#: gui/colors.py:29
-msgid "Green"
-msgstr ""
-
-#: gui/colors.py:30
-msgid "Off"
-msgstr ""
-
-#: gui/preview.py:69 gui/tray.py:562 gui/window.py:313 gui/window.py:524
+#: apps/desktop/src/i18n.ts (Breathe)
 msgid "Breathe"
 msgstr ""
 
-#: gui/preview.py:71 gui/tray.py:563 gui/window.py:313 gui/window.py:525
-msgid "Rainbow"
-msgstr ""
-
-#: gui/preview.py:72 gui/tray.py:561 gui/window.py:313 gui/window.py:523
-msgid "Steady"
-msgstr ""
-
-#: gui/settings.py:237 gui/tray.py:502 gui/window.py:261 gui/window.py:505
-msgid "Preferences"
-msgstr ""
-
-#: gui/settings.py:244
-msgid "Appearance"
-msgstr ""
-
-#: gui/settings.py:249
-msgid "Theme"
-msgstr ""
-
-#: gui/settings.py:250
-msgid "System"
-msgstr ""
-
-#: gui/settings.py:250
-msgid "Light"
-msgstr ""
-
-#: gui/settings.py:250
-msgid "Dark"
-msgstr ""
-
-#: gui/settings.py:263
-msgid "Stage effects"
-msgstr ""
-
-#: gui/settings.py:264
-msgid "Particles and animation in the preview."
-msgstr ""
-
-#: gui/settings.py:276
-msgid "Behavior"
-msgstr ""
-
-#: gui/settings.py:281
-msgid "Launch at login"
-msgstr ""
-
-#: gui/settings.py:282
-msgid "Open in the tray when the session starts."
-msgstr ""
-
-#: gui/settings.py:291
-msgid "Restore color at startup"
-msgstr ""
-
-#: gui/settings.py:292
-msgid "Apply the last color when opening."
-msgstr ""
-
-#: gui/settings.py:301
-msgid "Restore color now"
-msgstr ""
-
-#: gui/settings.py:302
-msgid "Applies the last saved color."
-msgstr ""
-
-#: gui/settings.py:310 gui/tray.py:508
-msgid "About"
-msgstr ""
-
-#: gui/settings.py:316
-msgid "Version"
-msgstr ""
-
-#: gui/settings.py:320
-msgid "License"
-msgstr ""
-
-#: gui/settings.py:324
-msgid "Source code"
-msgstr ""
-
-#: gui/settings.py:330
-msgid "Device"
-msgstr ""
-
-#: gui/settings.py:398 gui/settings.py:402 gui/window.py:773
-msgid "no keyboard in sight"
-msgstr ""
-
-#: gui/settings.py:399 gui/window.py:248 gui/window.py:770
-msgid "looking at the keyboard…"
-msgstr ""
-
-#: gui/settings.py:412 gui/window.py:767
-msgid "zone(s)"
-msgstr ""
-
-#: gui/tray.py:484
-msgid "Open window"
-msgstr ""
-
-#: gui/tray.py:489
-msgid "Colors"
-msgstr ""
-
-#: gui/tray.py:492
-msgid "Animations"
-msgstr ""
-
-#: gui/tray.py:495
-msgid "Turn off"
-msgstr ""
-
-#: gui/tray.py:499
-msgid "Restore"
-msgstr ""
-
-#: gui/tray.py:514
-msgid "Quit"
-msgstr ""
-
-#: gui/tray.py:530 gui/window.py:353 gui/window.py:556
+#: apps/desktop/src/i18n.ts (Brightness)
 msgid "Brightness"
 msgstr ""
 
-#: gui/tray.py:550 gui/tray.py:820
-msgid "Your shade…"
+#: apps/desktop/src/i18n.ts (Effects)
+msgid "Stage effects"
 msgstr ""
 
-#: gui/window.py:305 gui/window.py:506
-msgid "How it moves"
+#: apps/desktop/src/i18n.ts (Fix)
+msgid "Fix"
 msgstr ""
 
-#: gui/window.py:306 gui/window.py:508
-msgid "Hold the light steady or let it breathe."
+#: apps/desktop/src/i18n.ts (Mode)
+msgid "Mode"
 msgstr ""
 
-#: gui/window.py:326 gui/window.py:519
-msgid "Stop motion"
+#: apps/desktop/src/i18n.ts (Off)
+msgid "Off"
 msgstr ""
 
-#: gui/window.py:333 gui/window.py:510
-msgid "How much light you want"
+#: apps/desktop/src/i18n.ts (PermHelp)
+msgid "Permission help"
 msgstr ""
 
-#: gui/window.py:334 gui/window.py:512
-msgid "Slide or use − / + . It saves itself."
+#: apps/desktop/src/i18n.ts (Power)
+msgid "Power"
 msgstr ""
 
-#: gui/window.py:367 gui/window.py:520
-msgid "Lower brightness"
+#: apps/desktop/src/i18n.ts (Preferences)
+msgid "Preferences"
 msgstr ""
 
-#: gui/window.py:369 gui/window.py:521
-msgid "Raise brightness"
+#: apps/desktop/src/i18n.ts (Presets)
+msgid "Presets"
 msgstr ""
 
-#: gui/window.py:381 gui/window.py:514
-msgid "Choose your light"
+#: apps/desktop/src/i18n.ts (Rainbow)
+msgid "Rainbow"
 msgstr ""
 
-#: gui/window.py:382 gui/window.py:516
-msgid "Tap a filter or create your own shade."
+#: apps/desktop/src/i18n.ts (Restore)
+msgid "Restore"
 msgstr ""
 
-#: gui/window.py:411 gui/window.py:542
-msgid "Follow desktop"
+#: apps/desktop/src/i18n.ts (RestoreOnLogin)
+msgid "Restore color on login"
 msgstr ""
 
-#: gui/window.py:441 gui/window.py:518
-msgid "Custom shade"
-msgstr ""
-
-#: gui/window.py:581
-msgid "Something went wrong"
-msgstr ""
-
-#: gui/window.py:582 gui/window.py:1151
-msgid "Got it"
-msgstr ""
-
-#: gui/window.py:628
-msgid "Could not set the color"
-msgstr ""
-
-#: gui/window.py:638
-msgid "Could not adjust the brightness"
-msgstr ""
-
-#: gui/window.py:645
-msgid "Could not stop"
-msgstr ""
-
-#: gui/window.py:656
-msgid "Could not start the animation"
-msgstr ""
-
-#: gui/window.py:658
-#, python-brace-format
-msgid "{mode} motion running"
-msgstr ""
-
-#: gui/window.py:757
-#, python-brace-format
-msgid "moving (pid {pid})"
-msgstr ""
-
-#: gui/window.py:762
-msgid "steady light"
-msgstr ""
-
-#: gui/window.py:807 gui/window.py:1026
-msgid "Your shade"
-msgstr ""
-
-#: gui/window.py:830 gui/window.py:848
-#, python-brace-format
-msgid "{nombre} applied"
-msgstr ""
-
-#: gui/window.py:865
-#, python-brace-format
-msgid "Your shade #{hexv} applied"
-msgstr ""
-
-#: gui/window.py:938
-msgid "Light steady again"
-msgstr ""
-
-#: gui/window.py:1007
-msgid "Leave iLutex?"
-msgstr ""
-
-#: gui/window.py:1008
-msgid "There is a change still on its way to the keyboard."
-msgstr ""
-
-#: gui/window.py:1010
-msgid "Stay"
-msgstr ""
-
-#: gui/window.py:1011 gui/window.py:1034
-msgid "Leave"
-msgstr ""
-
-#: gui/window.py:1033
-msgid "Stay here"
-msgstr ""
-
-#: gui/window.py:1035
-msgid "Apply steady light"
-msgstr ""
-
-#: gui/window.py:1036
-msgid "Pick a filter"
-msgstr ""
-
-#: gui/window.py:1037
-msgid "Brush the light up or down"
-msgstr ""
-
-#: gui/window.py:1038
-msgid "Navigate the filters"
-msgstr ""
-
-#: gui/window.py:1038
-msgid "Arrow keys"
-msgstr ""
-
-#: gui/window.py:1045 gui/window.py:1061
-msgid "Keyboard shortcuts"
-msgstr ""
-
-#: gui/window.py:1133
-msgid ""
-"Could not talk to the keyboard. It is usually a system permission and one "
-"click fixes it."
-msgstr ""
-
-#: gui/window.py:1136
-msgid ""
-"Could not talk to the keyboard. Install it by hand and retry: sudo install "
-"-m644 /usr/lib/udev/rules.d/70-ilutex.rules /etc/udev/rules.d/70-"
-"ilutex.rules && sudo udevadm control --reload && sudo udevadm trigger --"
-"subsystem-match=hidraw"
-msgstr ""
-
-#: gui/window.py:1143
-msgid "No keyboard access"
-msgstr ""
-
-#: gui/window.py:1149
-msgid "Install permission"
-msgstr ""
-
-#: gui/window.py:1150
-msgid "Retry"
-msgstr ""
-
-#: gui/window.py:1186
-msgid "Permission not installed (packaged udev rule missing or hash mismatch)."
-msgstr ""
-
-#: gui/window.py:1199
-msgid "Permission not installed (pkexec cancelled or not authorized)."
+#: apps/desktop/src/i18n.ts (Theme)
+msgid "Theme"
 msgstr ""

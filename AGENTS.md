@@ -57,7 +57,7 @@ make smoke
 make validate
 ```
 
-CI principal (`.github/workflows/ci.yml`): jobs `quality`, `test`, `build`, `smoke`. Extra: `msrv`. Release queda en `release.yml`.
+CI principal (`.github/workflows/ci.yml`): `quality`, `test`, `test-arm64`, `msrv`, `build`, `smoke`, `desktop` y `ci-gate`. El clippy de `quality` excluye `ilutex-desktop` (WebKit); ese crate se comprueba en `desktop`. Release queda en `release.yml`.
 
 ## Convenciones
 
@@ -81,7 +81,7 @@ po/                   gettext (mesa; ADR 14)
 ## Definition of Done
 
 - Criterios de la traza cumplidos
-- Jobs `quality`, `test`, `build` y `smoke` verdes
+- Jobs `quality`, `test`, `test-arm64`, `msrv`, `build`, `smoke`, `desktop` y `ci-gate` verdes
 - Docs canónicos actualizados si cambia el contrato
 - Sin secretos en el diff
 
@@ -96,6 +96,6 @@ po/                   gettext (mesa; ADR 14)
 ## Learned Workspace Facts
 
 - Remoto canónico en GitHub: `Soluciones-Alexendros/ilutex`.
-- El job `quality` incluye gitleaks (binario y action), `cargo-audit`, `pip-audit --disable-pip` (sin compilar PyGObject) y licencias pip de la GUI, `cargo tarpaulin --fail-under 70`, y la suite GUI con `python3 -m unittest` bajo xvfb y `ILUTEX_REQUIRE_DBUS=1`, en userns+netns (`unshare -rn`) tras relajar AppArmor si el runner bloquea userns sin privilegios.
+- El job `quality` incluye gitleaks (binario y action), `cargo-audit`, `cargo tarpaulin --fail-under 70` sobre `ilutex-core`, clippy del núcleo y de la bandeja, y el typecheck pnpm de la mesa. No hay `pip-audit` ni `unittest` de la GUI Python: `gui/` se retiró. WebKit, el `.deb` y la ventana mock viven en el job `desktop`.
 - `release.yml` firma artefactos con cosign keyless.
 - Canales de distribución a alinear en instalador y docs: AUR, Debian/`cargo-deb`, paquetes npm por plataforma y pkgs Omarchy.
