@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Ventana principal del spike: solo set_color y get_status","local":true,"windows":["main"],"permissions":["allow-set-color","allow-get-status"]}}

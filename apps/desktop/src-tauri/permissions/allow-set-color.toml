@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-set-color"
+description = "Permite el comando set_color"
+commands.allow = ["set_color"]
