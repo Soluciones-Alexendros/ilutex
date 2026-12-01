@@ -323,6 +323,84 @@ jobs:
       - name: Ayuda sale 0
         run: target/release/ilutex --help >/dev/null
 
+  # Spike Tauri Fase 0: fuera de ci-gate hasta decisión de producto.
+  desktop-spike:
+    name: desktop-spike
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: actions/cache@25e14ca1543d255a4c2b5f6f655b10b4869cd076 # v4.3.3
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            apps/desktop/src-tauri/target
+          key: desktop-spike-${{ runner.os }}-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock', 'apps/desktop/pnpm-lock.yaml') }}
+          restore-keys: |
+            desktop-spike-${{ runner.os }}-
+      - name: Dependencias de compilación WebKit/GTK
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            build-essential pkg-config \
+            libwebkit2gtk-4.1-dev libsoup-3.0-dev libgtk-3-dev \
+            librsvg2-dev libssl-dev libxdo-dev xvfb x11-utils
+      - uses: pnpm/action-setup@0209e8b14e97cd3aedfaf82a1b9b46bb461703b2 # v4.2.0
+        with:
+          version: 11.0.0
+      - uses: actions/setup-node@6562c6b378e5d6145d4e72ef859ba69b6867b35d # v4.1.5
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - name: Clippy y tests (crate desktop)
+        working-directory: apps/desktop/src-tauri
+        run: |
+          set -euo pipefail
+          cargo clippy --locked -- -D warnings
+          cargo test --locked
+      - name: Build .deb Tauri
+        working-directory: apps/desktop
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          pnpm tauri build --bundles deb
+      - name: Umbrales de tamaño (A7)
+        run: |
+          set -euo pipefail
+          bin=apps/desktop/src-tauri/target/release/ilutex-gui
+          deb=$(ls apps/desktop/src-tauri/target/release/bundle/deb/*.deb)
+          sz_bin=$(stat -c%s "$bin")
+          sz_deb=$(stat -c%s "$deb")
+          echo "binario=${sz_bin} B; deb=${sz_deb} B"
+          test "$sz_bin" -le $((8 * 1024 * 1024))
+          test "$sz_deb" -le $((5 * 1024 * 1024))
+      - name: Ventana con backend mock (A3)
+        run: |
+          set -euo pipefail
+          ILUTEX_BACKEND=mock xvfb-run -a env DISPLAY="$DISPLAY" \
+            timeout 8s apps/desktop/src-tauri/target/release/ilutex-gui &
+          pid=$!
+          for i in $(seq 1 20); do
+            if xwininfo -root -tree 2>/dev/null | grep -qi 'ilutex'; then
+              echo "ventana detectada en intento $i"
+              kill "$pid" 2>/dev/null || true
+              exit 0
+            fi
+            sleep 0.5
+          done
+          echo "::error::no se encontró ventana ilutex en Xvfb"
+          kill "$pid" 2>/dev/null || true
+          exit 1
+      - name: cargo audit (desktop)
+        run: |
+          set -euo pipefail
+          cargo install cargo-audit --locked --version 0.23.0
+          (cd apps/desktop/src-tauri && cargo audit)
+
   ci-gate:
     name: ci-gate
     needs: [quality, test, test-arm64, msrv, build, smoke]
