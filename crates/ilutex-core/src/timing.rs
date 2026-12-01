@@ -18,10 +18,7 @@ pub(crate) fn measure<T>(label: &'static str, f: impl FnOnce() -> T) -> T {
     }
     let start = Instant::now();
     let out = f();
-    eprintln!(
-        "ilutex timing: {label}={}µs",
-        start.elapsed().as_micros()
-    );
+    eprintln!("ilutex timing: {label}={}µs", start.elapsed().as_micros());
     out
 }
 
@@ -35,10 +32,7 @@ pub(crate) fn measure_result<T, E>(
     }
     let start = Instant::now();
     let out = f();
-    eprintln!(
-        "ilutex timing: {label}={}µs",
-        start.elapsed().as_micros()
-    );
+    eprintln!("ilutex timing: {label}={}µs", start.elapsed().as_micros());
     out
 }
 
