@@ -336,6 +336,10 @@ fn remove_stale_tmp(tmp: &Path) -> io::Result<()> {
 
 /// Escribe `content` en `path` vía temporal exclusivo `0600` + `rename` (KBC-15).
 fn write_state_atomic(path: &Path, content: &str) -> io::Result<()> {
+    crate::timing::measure_result("persist", || write_state_atomic_inner(path, content))
+}
+
+fn write_state_atomic_inner(path: &Path, content: &str) -> io::Result<()> {
     let Some(d) = path.parent() else {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
