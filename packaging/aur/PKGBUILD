@@ -19,7 +19,8 @@ source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz
 build() {
   cd "${pkgname}-${pkgver}" || return 1
   (cd apps/desktop && pnpm install --frozen-lockfile && pnpm build)
-  cargo build --release --locked -p ilutex -p ilutex-desktop -p ilutex-tray
+  cargo build --release --locked -p ilutex -p ilutex-desktop -p ilutex-tray \
+    --features ilutex-desktop/custom-protocol
 }
 
 package() {

@@ -21,9 +21,30 @@ fn exec_tray_helper() -> ! {
     std::process::exit(1);
 }
 
+fn is_version_flag(arg: &str) -> bool {
+    arg == "--version" || arg == "-V"
+}
+
 fn main() {
+    // Antes de la ventana: `check-installed` y los `.desktop` preguntan --version.
+    if std::env::args().skip(1).any(|a| is_version_flag(&a)) {
+        println!("ilutex-gui {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
     if std::env::args().any(|a| a == "--tray") {
         exec_tray_helper();
     }
     ilutex_desktop_lib::run();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_version_flag;
+
+    #[test]
+    fn version_reconoce_las_dos_formas() {
+        assert!(is_version_flag("--version"));
+        assert!(is_version_flag("-V"));
+        assert!(!is_version_flag("--tray"));
+    }
 }

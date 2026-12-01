@@ -6,7 +6,7 @@
 
 ## Recomendación
 
-**No-go de cierre** en este AERO X16 (2026-12-01, Hyprland, `/dev/hidraw4`). Los pasos A4 de color y de parar el arcoíris pasan; el desenchufe/udev no se ejecutó. La memoria del árbol Tauri queda muy por encima de la GUI Python 3.1.1, también con `WEBKIT_DISABLE_DMABUF_RENDERER=1` y `WEBKIT_DISABLE_COMPOSITING_MODE=1`. La Fase 1 ya está implementada en el PR; esta medición no la deshace, pero no autoriza dar por cerrada la paridad.
+**No-go de cierre por memoria** en este AERO X16 (2026-12-01, Hyprland, `/dev/hidraw4`). Los pasos A4 de color, de parar el arcoíris y de permiso pasan. El teclado es interno: no se desenchufó. La memoria del árbol Tauri queda muy por encima de la GUI Python 3.1.1, también con `WEBKIT_DISABLE_DMABUF_RENDERER=1` y `WEBKIT_DISABLE_COMPOSITING_MODE=1`. La Fase 1 está en `main`; esta medición no la deshace y no da por cerrada la paridad de memoria.
 
 La frase de Fase 0 («en esta máquina no hay hardware») queda superada: el host es el AERO y el hidraw responde.
 
@@ -30,10 +30,10 @@ Binario `target/release/ilutex-gui` con `--features ilutex-desktop/custom-protoc
 | 2. Fijar `#00ff00` desde la app | **pass** | Clic en el swatch Green. `info` → `00ff00`. [a4-02-verde.png](evidence/a4-02-verde.png) |
 | 3. `set rojo` y refresco | **pass** con matiz | `rojo` no es preset: exit 1, mensaje con la lista (`red`, `green`, …). `set red` → `ff0000`. Al reabrir la mesa (no hay poll) la línea dice `ff0000`. [a4-03-rojo.png](evidence/a4-03-rojo.png) |
 | 4. Rainbow y «Fix» | **pass** | `ilutex animation rainbow` dejó `mode=rainbow` y el proceso vivo. «Fix» (`#btn-fix`) lo mató y volvió a `mode=fijar`, `state=ff0000`. [a4-04-fijar.png](evidence/a4-04-fijar.png) |
-| 5. Quitar udev / desenchufar | **not_run** | Teclado interno. No se tocó la regla udev ni el dispositivo. `ILUTEX_VID` / `ILUTEX_PID` no entran en la búsqueda (`supported_vid` está `dead_code`); un VID falso no produce el error. |
+| 5. Quitar permiso / desenchufar | **pass** el permiso; desenchufe no aplica | Teclado interno, no se desenchufó ni se tocó la regla udev. Se retiró la ACL `uaccess` de `alexendros` en `/dev/hidraw4` y se restauró. CLI exit 1: `no se pudo abrir /dev/hidraw4: Permission denied (os error 13)…`. La mesa no entra en pánico: al pulsar «Fijar» muestra el texto de `permission_help`. El color siguió en `ffb86b`, brillo 13. [a4-05-error.png](evidence/a4-05-error.png) |
 | 6. Capturas | **pass** de lo ejecutado | [a4-01-abierta.png](evidence/a4-01-abierta.png) (`ffb86b`), más las de los pasos 2–4. La ventana en mosaico recorta los botones; el estado se leyó del DOM y de `info --json`. |
 
-A4 no es 6/6.
+A4 queda en 6/6 con ese matiz: el desenchufe físico no se hizo.
 
 ### A8
 
@@ -94,7 +94,7 @@ Referencia del plan (otro entorno, §5 del spike): binario ~3,69 MiB, `.deb` ~1,
 | A1 | Núcleo como lib no rompe CLI | **pass** (local + CI tras tests api) | tarpaulin ≥70 %; 86+ tests; `[dependencies]` vacío |
 | A2 | App compila en CI | **pass** | Job `desktop-spike` verde en PR #75 (run post-`4686c45`) |
 | A3 | Mock punta a punta | **pass** (CI) | Test mock unitario + ventana en Xvfb (mismo `xvfb-run`) |
-| A4 | Teclado real AERO X16 | **incompleto** | 2026-12-01: pasos 1–4 pass, paso 5 not_run. Ver § Medición AERO |
+| A4 | Teclado real AERO X16 | **pass** | 2026-12-01: pasos 1–4 pass. Paso 5: permiso uaccess retirado y restaurado; desenchufe no aplica (teclado interno). |
 | A5 | Sin root | **pass** (local) | `rg pkexec\|sudo apps/desktop` vacío |
 | A6 | Superficie mínima Tauri | **pass** (local) | Solo `allow-set-color` / `allow-get-status`; sin plugins; CSP estricta; `crate-type = ["rlib"]` |
 | A7 | Tamaño binario y `.deb` | **pass** (local) | 3,53 MiB / 1,54 MiB |
@@ -122,7 +122,7 @@ Referencia del plan (otro entorno, §5 del spike): binario ~3,69 MiB, `.deb` ~1,
 
 | ID | Resultado | Notas |
 |---|---|---|
-| A4 | **incompleto** (2026-12-01) | Pasos 1–4 pass en `/dev/hidraw4`. Paso 5 (udev / desenchufe) **not_run**. |
+| A4 | **pass** (2026-12-01) | Pasos 1–4 pass en `/dev/hidraw4`. Paso 5: ACL de usuario retirada y restaurada; error legible en CLI y en la mesa. Desenchufe físico no aplica. |
 | A8 | **no-go** (2026-12-01) | PSS del árbol Tauri +218 % respecto a la GUI Python; con las dos variables WebKit, +168 %. Techo del plan: +50 %. |
 
 **Decisión de arranque Fase 1 (histórica, antes de medir):** **go condicionado** para implementación. **Decisión de cierre tras medir en este AERO:** **no-go**.

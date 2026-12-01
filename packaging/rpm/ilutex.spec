@@ -23,7 +23,7 @@ La bandeja usa SNI (Ayatana en hosts compatibles) vía ilutex-gui-tray.
 %build
 cd apps/desktop && pnpm install --frozen-lockfile && pnpm build
 cd ../..
-cargo build --release --locked -p ilutex -p ilutex-desktop -p ilutex-tray
+cargo build --release --locked -p ilutex -p ilutex-desktop -p ilutex-tray --features ilutex-desktop/custom-protocol
 
 %install
 install -D -m755 target/release/ilutex %{buildroot}%{_bindir}/ilutex

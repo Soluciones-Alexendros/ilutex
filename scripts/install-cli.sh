@@ -147,7 +147,9 @@ if [ -n "${ILUTEX_RELEASE_DIR:-}" ]; then
   echo "==> ilutex: usar binario de release (${ILUTEX_BIN_SRC})"
 else
   echo "==> ilutex: compilar (release)"
-  cargo build --release --manifest-path "${ILUTEX_TREE}/Cargo.toml"
+  # Solo el CLI. La mesa la compila install-gui.sh con custom-protocol;
+  # un `cargo build --release` del workspace la dejaría en devUrl.
+  cargo build -p ilutex --release --manifest-path "${ILUTEX_TREE}/Cargo.toml"
 fi
 
 echo "==> ilutex: instalar binario en ${BIN_DST}/ilutex"

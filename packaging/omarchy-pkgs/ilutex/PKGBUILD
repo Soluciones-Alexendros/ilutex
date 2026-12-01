@@ -28,7 +28,8 @@ _src_root() {
 build() {
   _src_root
   (cd apps/desktop && pnpm install --frozen-lockfile && pnpm build)
-  cargo build --release --locked -p ilutex -p ilutex-desktop -p ilutex-tray
+  cargo build --release --locked -p ilutex -p ilutex-desktop -p ilutex-tray \
+    --features ilutex-desktop/custom-protocol
 }
 
 package() {
