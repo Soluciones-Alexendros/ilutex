@@ -7,6 +7,7 @@
 | [compatibility/matriz.md](./compatibility/matriz.md) | Distribuciones, Adw, Hyprland y estados de soporte |
 | [product/contrato.md](./product/contrato.md) | Brillo, apagado, restauración, JSON y clientes |
 | [guides/desarrollo.md](./guides/desarrollo.md) | Arranque local, `make` y PR |
+| [guides/latencia-hardware.md](./guides/latencia-hardware.md) | Línea base `ilutex set` en el AERO X16 |
 | [guides/hyprland.md](./guides/hyprland.md) | Perfiles Hyprland, Waybar y UWSM (experimental) |
 | [guides/calidad.md](./guides/calidad.md) | Jobs CI, lints y cobertura |
 | [runbooks/dispositivo.md](./runbooks/dispositivo.md) | Teclado no encontrado, udev, animación |
