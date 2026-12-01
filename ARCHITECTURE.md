@@ -75,7 +75,7 @@ Pidfile nuevo + dos rutas heredadas. El derecho de escribir no es el
 pidfile: es el `flock` de `/run/ilutex/writer.lock` (`writer.rs`), el
 mismo que usan `set`, `off`, `brightness`, `firmware-effects`, `restore` y
 `stop` cuando restauran color. `info` no lo toma. Si el directorio no es el
-que instala `tmpfiles.d` (`root:ilutex`, `0770`) o el fichero no es
+que instala `tmpfiles.d` (`root:ilutex`, `0750`) o el fichero no es
 `0660`, la escritura se rechaza. No hay fallback a `/var/tmp`.
 
 La parada sigue validando el pid con `/proc/<pid>/stat` (un zombie no es

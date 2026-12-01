@@ -165,25 +165,31 @@ privilegiado ni un segundo proceso dueño del dispositivo (ADR 9). Sigue
 sin crates nuevos (ADR 2): `flock` y `open` son libc.
 
 El candado es `/run/ilutex/writer.lock` (antes `/run/keybackcon/writer.lock`). `tmpfiles.d` crea el directorio
-`root:ilutex` modo `0770` y el fichero `root:ilutex` modo `0660`.
-Esos modos están acoplados a `validate_installed_parent` / `open` en
-`src/writer.rs`: cambiar uno sin el otro rompe el escritor. El grupo
-`ilutex` lo declara `sysusers.d` del paquete. **Instalar ≠ autorizar:**
-el postinst y `install.sh` crean grupo y candado, pero no añaden usuarios
-al grupo; la habilitación es explícita (`sudo usermod -aG ilutex $USER`
-y una sesión nueva). La regla udev actual no nombra un grupo: solo aplica
-`TAG+="uaccess"` al `hidraw`. Esa regla no cambia a `MODE="0666"` ni a un
-grupo que abra el dispositivo por sí solo. Para escribir hacen falta las
-dos cosas: abrir el `hidraw` (ACL de la sesión) y abrir el candado
-(miembro del grupo). Si el directorio no existe, es un enlace, no pertenece
-a root o el modo no es el esperado, la escritura se rechaza. No hay
-fallback a `/var/tmp` ni a un fichero `0666`.
+`root:ilutex` modo `0750` y el fichero `root:ilutex` modo `0660`
+(`f` + `z` para corregir dueño/modo sin truncar). El grupo no tiene write
+en el directorio: un miembro autorizado puede abrir el candado, no sustituir
+su entrada por otro inodo. Esos modos están acoplados a
+`validate_installed_parent` / `open` en `crates/ilutex-core/src/writer.rs`:
+cambiar uno sin el otro rompe el escritor. El GID se resuelve una vez por
+adquisición con `getgrnam_r`. Contención de `flock` (`EAGAIN`) es
+`AlreadyExists`; cualquier otro fallo de `flock` conserva el error del
+sistema. El grupo `ilutex` lo declara `sysusers.d` del paquete.
+**Instalar ≠ autorizar:** el postinst y `install.sh` crean grupo y candado,
+pero no añaden usuarios al grupo; la habilitación es explícita
+(`sudo usermod -aG ilutex $USER` y una sesión nueva). La regla udev actual
+no nombra un grupo: solo aplica `TAG+="uaccess"` al `hidraw`. Esa regla no
+cambia a `MODE="0666"` ni a un grupo que abra el dispositivo por sí solo.
+Para escribir hacen falta las dos cosas: abrir el `hidraw` (ACL de la
+sesión) y abrir el candado (miembro del grupo). Si el directorio no existe,
+es un enlace, no pertenece a root o el modo no es el esperado, la escritura
+se rechaza. No hay fallback a `/var/tmp` ni a un fichero `0666`.
 
 El bloqueo es cooperativo: solo excluye a los procesos del producto que lo
-toman. Dos usuarios que puedan abrir el candado se serializan; el segundo
-recibe un error claro y no escribe. Esta enmienda no promete «solo la
-sesión gráfica activa» más allá de la ACL `uaccess` del nodo. El cambio de
-usuario real queda como prueba manual.
+toman. No impide que otro programa con acceso directo al `hidraw` escriba
+por su cuenta. Dos usuarios que puedan abrir el candado se serializan; el
+segundo recibe un error claro y no escribe. Esta enmienda no promete «solo
+la sesión gráfica activa» más allá de la ACL `uaccess` del nodo. El cambio
+de usuario real queda como prueba manual.
 
 La comprobación de que no hay otra animación y la apertura del HID ocurren
 con el candado ya tomado. El pidfile puede anotar el PID de la animación,
