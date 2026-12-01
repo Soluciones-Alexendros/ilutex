@@ -10,6 +10,9 @@ homepage = "https://github.com/Soluciones-Alexendros/ilutex"
 keywords = ["keyboard", "rgb", "hid", "lamparray", "backlight", "lutex"]
 categories = ["hardware-support", "command-line-utilities"]
 
+[lib]
+path = "src/lib.rs"
+
 [[bin]]
 name = "ilutex"
 path = "src/main.rs"
