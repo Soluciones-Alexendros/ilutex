@@ -36,8 +36,8 @@ Referencia del plan (otro entorno, §5 del spike): binario ~3,69 MiB, `.deb` ~1,
 | ID | Criterio | Estado | Evidencia / notas |
 |---|---|---|---|
 | A1 | Núcleo como lib no rompe CLI | **pass** (local + CI tras tests api) | tarpaulin ≥70 %; 86+ tests; `[dependencies]` vacío |
-| A2 | App compila en CI | **pending** | Job `desktop-spike` en PR; no en `ci-gate` |
-| A3 | Mock punta a punta | **pending** | Corregido `DISPLAY` bajo `set -u` en paso Xvfb; pendiente run CI |
+| A2 | App compila en CI | **pass** | Job `desktop-spike` verde en PR #75 (run post-`4686c45`) |
+| A3 | Mock punta a punta | **pass** (CI) | Test mock unitario + ventana en Xvfb (mismo `xvfb-run`) |
 | A4 | Teclado real AERO X16 | **not_run** | Sin hardware en este host; checklist manual para Alejandro |
 | A5 | Sin root | **pass** (local) | `rg pkexec\|sudo apps/desktop` vacío |
 | A6 | Superficie mínima Tauri | **pass** (local) | Solo `allow-set-color` / `allow-get-status`; sin plugins; CSP estricta; `crate-type = ["rlib"]` |
@@ -45,7 +45,7 @@ Referencia del plan (otro entorno, §5 del spike): binario ~3,69 MiB, `.deb` ~1,
 | A8 | Memoria y arranque AERO X16 | **not_run** | Requiere `memrun.sh` con GPU real |
 | A9 | Cadena de suministro | **pass** (local audit) | `cargo audit` desktop; CI repite en job |
 | A10 | Este SPIKE.md | **pass** | Incluye métricas, huecos y ADR 15 propuesto |
-| A11 | Nada irreversible | **pending** | PR borrador, sin merge; validar en GitHub |
+| A11 | Nada irreversible | **pass** | PR #75 borrador, `mergedAt=null`; núcleo en `ci-gate` verde |
 
 ## Checklist A4 (operador, AERO X16)
 
