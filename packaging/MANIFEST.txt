@@ -1,8 +1,8 @@
-# Manifiesto de producto instalable (unidad 8).
-# Una ruta por línea; los artefactos (.deb, tarball, AUR) deben incluirlos.
+# Manifiesto de producto instalable (paquete sistema / AUR / Omarchy).
+# Una ruta por línea; alineado con packaging/install-system-files.sh.
 usr/bin/ilutex
 usr/bin/ilutex-gui
-usr/share/ilutex/gui/
+usr/bin/ilutex-gui-tray
 usr/share/applications/ilutex.desktop
 usr/share/icons/hicolor/scalable/apps/ilutex.svg
 usr/lib/udev/rules.d/70-ilutex.rules
@@ -11,7 +11,5 @@ usr/lib/sysusers.d/ilutex.conf
 usr/lib/systemd/user/ilutex.service
 usr/lib/systemd/user/ilutex-animation@.service
 usr/lib/systemd/user/ilutex-tray.service
-usr/share/locale/es/LC_MESSAGES/ilutex.mo
-usr/share/locale/en/LC_MESSAGES/ilutex.mo
 usr/share/glib-2.0/schemas/org.alexendros.ilutex.gschema.xml
 usr/share/licenses/ilutex/LICENSE

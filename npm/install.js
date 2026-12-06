@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Postinstalación de ilutex: deja el paquete listo para funcionar.
 //  1. Regla udev -> /etc/udev/rules.d (sudo/pkexec; opt-out con
-//     ILUTEX_SKIP_UDEV=1).
-//  2. Unidades systemd de usuario -> ~/.config/systemd/user, con la ruta del
+//     ILUTEX_SKIP_UDEV=1). No omite el candado.
+//  2. Candado de escritura (sysusers + tmpfiles; opt-out con
+//     ILUTEX_SKIP_WRITER_LOCK=1). Independiente de ILUTEX_SKIP_UDEV.
+//  3. Unidades systemd de usuario -> ~/.config/systemd/user, con la ruta del
 //     binario resuelta, y recarga de systemd. No activa nada que el usuario
 //     hubiera desactivado; solo habilita la restauración al login si la unidad
 //     es nueva.
@@ -71,43 +73,97 @@ function installUdev() {
   );
 }
 
+function writerLockManualHint(sys, tmp, sysDest, tmpDest) {
+  return (
+    'no se pudo crear /run/ilutex/writer.lock. Sin ese candado el CLI no escribe.\n' +
+    `   sudo install -D -m644 ${sys} ${sysDest}\n` +
+    `   sudo install -D -m644 ${tmp} ${tmpDest}\n` +
+    '   sudo systemd-sysusers ilutex.conf && sudo systemd-tmpfiles --create ilutex.conf'
+  );
+}
+
+function writerLockPath() {
+  // ILUTEX_WRITER_LOCK_PATH solo para ensayos; producción usa /run/ilutex/writer.lock.
+  return process.env.ILUTEX_WRITER_LOCK_PATH || '/run/ilutex/writer.lock';
+}
+
+function runWriterLockSteps(steps, how, sys, tmp, sysDest, tmpDest) {
+  for (const step of steps) {
+    const { label, cmd, args } = step;
+    if (!run(cmd, args)) {
+      warn(
+        `candado: falló el paso «${label}» (${cmd} ${args.join(' ')}).\n` +
+          writerLockManualHint(sys, tmp, sysDest, tmpDest)
+      );
+      return false;
+    }
+  }
+  const lockPath = writerLockPath();
+  if (!fs.existsSync(lockPath)) {
+    warn(
+      `candado: los comandos terminaron pero falta ${lockPath}.\n` +
+        writerLockManualHint(sys, tmp, sysDest, tmpDest)
+    );
+    return false;
+  }
+  log(`candado de escritura instalado (${how})`);
+  return true;
+}
+
 function installWriterLock() {
-  if (process.env.ILUTEX_SKIP_UDEV === '1') {
-    log('candado de escritura omitido (ILUTEX_SKIP_UDEV=1)');
+  if (process.env.ILUTEX_SKIP_WRITER_LOCK === '1') {
+    log('candado de escritura omitido (ILUTEX_SKIP_WRITER_LOCK=1)');
     return;
   }
   const sys = path.join(ROOT, 'sysusers.d', 'ilutex.conf');
   const tmp = path.join(ROOT, 'tmpfiles.d', 'ilutex.conf');
   const sysDest = '/usr/lib/sysusers.d/ilutex.conf';
   const tmpDest = '/usr/lib/tmpfiles.d/ilutex.conf';
-  const cmds = process.getuid && process.getuid() === 0
-    ? [
-        ['install', ['-D', '-m644', sys, sysDest]],
-        ['install', ['-D', '-m644', tmp, tmpDest]],
-        ['systemd-sysusers', ['ilutex.conf']],
-        ['systemd-tmpfiles', ['--create', 'ilutex.conf']],
-      ]
-    : null;
-  if (cmds) {
-    cmds.forEach(([cmd, args]) => run(cmd, args));
-    log('candado de escritura instalado (root)');
+  const asRoot = process.getuid && process.getuid() === 0;
+  if (asRoot) {
+    runWriterLockSteps(
+      [
+        { label: 'instalar sysusers.d', cmd: 'install', args: ['-D', '-m644', sys, sysDest] },
+        { label: 'instalar tmpfiles.d', cmd: 'install', args: ['-D', '-m644', tmp, tmpDest] },
+        { label: 'systemd-sysusers', cmd: 'systemd-sysusers', args: ['ilutex.conf'] },
+        { label: 'systemd-tmpfiles', cmd: 'systemd-tmpfiles', args: ['--create', 'ilutex.conf'] },
+      ],
+      'root',
+      sys,
+      tmp,
+      sysDest,
+      tmpDest
+    );
     return;
   }
-  const sudo = [
-    ['install', ['-D', '-m644', sys, sysDest]],
-    ['install', ['-D', '-m644', tmp, tmpDest]],
-    ['systemd-sysusers', ['ilutex.conf']],
-    ['systemd-tmpfiles', ['--create', 'ilutex.conf']],
-  ];
-  if (sudo.every(([cmd, args]) => run('sudo', ['-n', cmd, ...args]))) {
-    log('candado de escritura instalado (sudo)');
-    return;
-  }
-  warn(
-    'no se pudo crear /run/ilutex/writer.lock. Sin ese candado el CLI no escribe.\n' +
-      `   sudo install -D -m644 ${sys} ${sysDest}\n` +
-      `   sudo install -D -m644 ${tmp} ${tmpDest}\n` +
-      '   sudo systemd-sysusers ilutex.conf && sudo systemd-tmpfiles --create ilutex.conf'
+  runWriterLockSteps(
+    [
+      {
+        label: 'instalar sysusers.d',
+        cmd: 'sudo',
+        args: ['-n', 'install', '-D', '-m644', sys, sysDest],
+      },
+      {
+        label: 'instalar tmpfiles.d',
+        cmd: 'sudo',
+        args: ['-n', 'install', '-D', '-m644', tmp, tmpDest],
+      },
+      {
+        label: 'systemd-sysusers',
+        cmd: 'sudo',
+        args: ['-n', 'systemd-sysusers', 'ilutex.conf'],
+      },
+      {
+        label: 'systemd-tmpfiles',
+        cmd: 'sudo',
+        args: ['-n', 'systemd-tmpfiles', '--create', 'ilutex.conf'],
+      },
+    ],
+    'sudo',
+    sys,
+    tmp,
+    sysDest,
+    tmpDest
   );
 }
 
@@ -176,6 +232,8 @@ module.exports = {
   resolveBinary,
   installUdev,
   installWriterLock,
+  runWriterLockSteps,
+  writerLockPath,
   main,
 };
 

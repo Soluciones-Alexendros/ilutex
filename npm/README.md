@@ -11,7 +11,10 @@ npm install -g ilutex
 El postinstalador, si el entorno lo permite:
 
 - instala la regla udev de acceso al hidraw (vía `sudo`/`pkexec`; se omite con
-  `ILUTEX_SKIP_UDEV=1` o si ya existe);
+  `ILUTEX_SKIP_UDEV=1` o si ya existe). **No** omite el candado;
+- instala sysusers/tmpfiles del candado `/run/ilutex/writer.lock` (vía
+  `sudo` o root). Se omite solo con `ILUTEX_SKIP_WRITER_LOCK=1`. Si un paso
+  falla, nombra el paso y **no** anuncia éxito;
 - instala unidades systemd de usuario y ejecuta `daemon-reload`.
   **No** habilita la restauración si el usuario la desactivó en el estado
   persistido (`restore --on-login`).

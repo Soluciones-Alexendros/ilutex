@@ -29,10 +29,13 @@ builds bit a bit). Permisos del workflow: `contents: write`,
 Tras un tag (o en un dry-run de CI):
 
 1. Versiones alineadas: tag = `crates/ilutex-cli` = `tauri.conf.json` = `npm/package.json` = `pkgver` AUR/omarchy (`scripts/check-version.sh`).
-2. Builds con lockfile: `pnpm install --frozen-lockfile`, `cargo build --locked`.
-3. Sumas y firma: `SHA256SUMS` + `SHA256SUMS.asc` + cosign keyless + attestation.
-4. Instalación limpia → actualización → desinstalación → vuelta a la versión anterior: el estado de usuario en XDG se conserva; no quedan udev/sysusers/tmpfiles/autostart huérfanos.
-5. El `.deb`/tarball no embebe el servidor Vite de desarrollo (`custom-protocol`).
+2. Builds con lockfile: `pnpm install --frozen-lockfile`, `cargo build --locked`. npm publica solo el CLI (`cargo build -p ilutex --release --locked`).
+3. Release y desktop comparten la preparación WebKit/GTK antes de construir la mesa.
+4. Sumas y firma: `SHA256SUMS` + `SHA256SUMS.asc` + cosign keyless + attestation + SBOM CycloneDX (el ensayo no publica).
+5. Ensayo `.deb` en contenedor desechable: `scripts/test-deb-install.sh` (scripts, ejecutables, grupo, permisos, unidad de sesión). En CI desktop/release exige `PASS`; en smoke local un `not_run:` con motivo (p. ej. sin docker) no es PASS falso.
+6. Instalación limpia → actualización → desinstalación → vuelta a la versión anterior: el estado de usuario en XDG se conserva; no quedan udev/sysusers/tmpfiles/autostart huérfanos.
+7. El `.deb`/tarball no embebe el servidor Vite de desarrollo (`custom-protocol`).
+8. Checksum AUR (`sha256sums`) del tarball fuente del tag: recalcular con `updpkgsums` cuando exista el tag; hasta entonces `SKIP` no acredita el artefacto.
 
 **Antes del primer tag tras merge:** secret `ILUTEX_RELEASE_GPG_KEY` (clave
 privada **sin passphrase**; el runner no soporta PIN) **y** commit de
@@ -58,7 +61,7 @@ gh attestation verify ilutex-vX.Y.Z-linux-x86_64.tar.gz --repo Soluciones-Alexen
 | Falta `.mo` en el `.deb` | El workflow corre `msgfmt` antes de `cargo deb` para cada `po/*.po`. En local: `make i18n` (regenera el `.pot` y compila `gui/locale/<idioma>/LC_MESSAGES/ilutex.mo`). |
 | `.pot` desincronizado del código | `make check-i18n` compara `.pot` y `.po` (msgids, vacíos, duplicados). `make i18n` regenera con `xgettext` (`--keyword=_ --keyword=N_`). |
 | AUR sin `sha256sums` | `updpkgsums` y `makepkg --printsrcinfo` antes de publicar (ver `packaging/aur/README.md`). |
-| Unidades systemd en `~/.local` | `install.sh` reescribe `/usr/bin` → `%h/.local/bin`. El paquete debe quedar en `/usr/bin`. |
+| Unidades systemd en `~/.local` | `install-gui.sh` reescribe `ExecStart`/`ExecStopPost` con `~/.local/bin`. El paquete (`package()`) deja `/usr/bin`. |
 | `ilutex --version` viejo tras `install.sh` | Shim mise o `/usr/bin` delante de `~/.local/bin`. El instalador avisa (`AVISO: … sombrea …`). Quita el shim o alinea el paquete de sistema. |
 | Menú abre GUI rota | El `.desktop` de usuario usa `Exec` absoluto a `~/.local/bin/ilutex-gui`. El de sistema (`package()`) usa `/usr/bin/ilutex-gui`. |
 | Drift versión instalada vs repo | `make check-installed` compara `Cargo.toml` con el CLI que resuelve `PATH`, las copias de usuario y sistema, las unidades y los `.desktop` presentes. Si solo difiere `PATH`, usa `type -a ilutex` para localizar la instalación que tiene prioridad. |
@@ -88,13 +91,36 @@ empaquetado que usa pkexec), `etc/udev/rules.d/70-ilutex.rules` (regla
 activa), `usr/lib/sysusers.d/ilutex.conf`, `usr/lib/tmpfiles.d/ilutex.conf` y
 el candado `run/ilutex/writer.lock` (modos `0750`/`0660`).
 
-- Sin `ILUTEX_ROOT` (o relativa), el instalador funciona en vivo como siempre.
+- Sin `ILUTEX_ROOT`, el instalador funciona en vivo como siempre.
+- Con `ILUTEX_ROOT` relativa el instalador sale **2** y no toca el host.
 - El modo offline **no usa sudo** ni `udevadm` y no depende de systemd: el
   candado se crea directamente. La propiedad `root:ilutex` la fija quien
   instale ese root como root (p. ej. el empaquetador).
 - `systemd-sysusers --root` se usa si está disponible para dejar el grupo
   `ilutex` en `$ILUTEX_ROOT/etc/group` (best-effort).
 - La GUI (`install-gui.sh`) no participa en `ILUTEX_ROOT`.
+
+## Árbol de release (tarball)
+
+Un solo contrato en `scripts/release-tree.sh`:
+
+| Operación | Qué hace |
+| --- | --- |
+| `stage_release_tree DEST` / `scripts/release-tree.sh stage DEST` | Copia desde el repo y `target/release/`: `ilutex`, `ilutex-gui`, `ilutex-gui-tray`, `assets/icons/ilutex.svg`, `packaging/{desktop,systemd,glib,udev,sysusers.d,tmpfiles.d}`, `README.md`, `LICENSE`, `CHANGELOG.md`. Falla si falta un origen. |
+| `check_release_tree DIR` / `scripts/release-tree.sh check DIR` | Exige esas rutas y que los tres binarios sean ejecutables. Sale **2** si falta algo. |
+
+`release.yml` empaqueta con ese script (no copia a mano). Con
+`ILUTEX_RELEASE_DIR`, el instalador resuelve los tres binarios en la **raíz**
+del tarball (no en `target/release/`). `install.sh` llama a
+`check_release_tree` **antes** de `install-cli.sh`, `sudo`, `cargo` o `pnpm`.
+
+Ensayo local sin privilegios ni WebKit:
+
+```bash
+bash scripts/test-release-install.sh
+```
+
+Enganchado en `make smoke` / `scripts/smoke.sh`.
 
 ## Instaladores separados y `--release`
 
@@ -111,7 +137,8 @@ el candado `run/ilutex/writer.lock` (modos `0750`/`0660`).
 Descarga `ilutex-v3.1.1-linux-x86_64.tar.gz` y `SHA256SUMS`, ejecuta
 `sha256sum -c SHA256SUMS --ignore-missing` y, si `gh auth status` es OK,
 `gh attestation verify … --repo Soluciones-Alexendros/ilutex`. Sin
-`--release` no hay red: se compila el árbol local.
+`--release` no hay red: se compila el árbol local. El tarball debe cumplir
+el contrato de `check_release_tree` o la instalación sale 2 sin copiar.
 
 **udev y pkexec.** El origen privilegiado es siempre
 `/usr/lib/udev/rules.d/70-ilutex.rules` (mismo path que el `.deb`). La
