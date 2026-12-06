@@ -123,6 +123,12 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Permite animation_phase",
+          "type": "string",
+          "const": "allow-animation-phase",
+          "markdownDescription": "Permite animation_phase"
+        },
+        {
           "description": "Permite get_prefs",
           "type": "string",
           "const": "allow-get-prefs",
