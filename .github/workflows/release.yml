@@ -110,11 +110,19 @@ jobs:
               ;;
           esac
       - name: Generar SBOM (CycloneDX)
-        run: cargo cyclonedx --format json --override-filename sbom
+        # cargo-cyclonedx 0.5 escribe un fichero junto a cada Cargo.toml del
+        # workspace; no hay sbom.json en la raíz. Tomamos el de la mesa (más
+        # dependencias) y lo publicamos como artefacto único.
+        run: |
+          set -euo pipefail
+          cargo cyclonedx -p ilutex-desktop --format json --override-filename sbom \
+            --features custom-protocol
+          test -f apps/desktop/src-tauri/sbom.json
+          cp apps/desktop/src-tauri/sbom.json dist/sbom.json
       - name: Reunir artefactos y SHA256SUMS
         run: |
           cp target/debian/*.deb dist/
-          cp sbom.json dist/
+          test -f dist/sbom.json
           (cd dist && sha256sum ./*.tar.gz ./*.deb sbom.json > SHA256SUMS)
           cat dist/SHA256SUMS
           ls -la dist/
