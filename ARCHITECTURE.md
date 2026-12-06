@@ -106,7 +106,8 @@ animación: una sola escritora, nunca "teclado loco".
 
 `Error { Usage, Invalid(String), Io(io::Error) }` con `Display` +
 `std::error::Error` + `From<io::Error>`: `Usage` termina en `usage()`
-(exit 2) y el resto en `{BIN}: {e}` (exit 1).
+(exit 2), `Invalid` en `{BIN}: {e}` (exit 2) e `Io` en `{BIN}: {e}`
+(exit 1).
 
 ## Mesa Tauri (`apps/desktop/`)
 
