@@ -1,7 +1,8 @@
 //! Modelo estructurado de comandos y despacho del CLI.
 //!
 //! `parse` valida los argumentos y `run` despacha a los `cmd_*`. Códigos de
-//! salida: 0 éxito (incluida ayuda pedida), 2 uso incorrecto, 1 error.
+//! salida: 0 éxito (incluida ayuda pedida), 2 uso incorrecto o valor inválido,
+//! 1 error de ejecución (dispositivo, I/O, candado).
 //! Cambiar color detiene la animación; el brillo no (ADR 4 / contrato).
 
 use std::io::{self, Write};
@@ -517,15 +518,24 @@ fn cmd_stop() -> Result<(), Error> {
     Ok(())
 }
 
+/// Código de salida del CLI para un error ya listo (H13: `Invalid` → 2).
+pub(crate) fn exit_code(err: &Error) -> i32 {
+    match err {
+        Error::Usage | Error::Invalid(_) => 2,
+        Error::Io(_) => 1,
+    }
+}
+
 /// Punto de entrada: traduce el resultado a stderr y al código de salida
-/// (2 para uso, 1 para el resto).
+/// (2 para uso o valor inválido, 1 para fallos de ejecución).
 pub fn main() {
     match run() {
         Ok(()) => {}
         Err(Error::Usage) => usage(),
         Err(e) => {
+            let code = exit_code(&e);
             let _ = writeln!(io::stderr(), "{BIN}: {e}");
-            std::process::exit(1);
+            std::process::exit(code);
         }
     }
 }
@@ -1076,5 +1086,100 @@ mod tests {
         assert_eq!(json_escape("/dev/hidraw0"), "/dev/hidraw0");
         assert_eq!(json_escape("a\"b\\c"), "a\\\"b\\\\c");
         assert_eq!(json_escape("a\u{1}b"), "a\\u0001b");
+    }
+
+    /// H13: `Usage` e `Invalid` → 2; I/O (dispositivo) → 1.
+    #[test]
+    fn h13_exit_code_usage_invalid_y_io() {
+        assert_eq!(exit_code(&Error::Usage), 2);
+        assert_eq!(exit_code(&Error::Invalid("color".into())), 2);
+        assert_eq!(exit_code(&Error::Invalid("brillo oops".into())), 2);
+        assert_eq!(
+            exit_code(&Error::Io(io::Error::new(
+                io::ErrorKind::NotFound,
+                "dispositivo ausente"
+            ))),
+            1
+        );
+    }
+
+    /// Hijo que aplica el mismo mapa de salida que `main` (sin `usage()`).
+    #[test]
+    fn h13_exit_codes_hijo() {
+        let Ok(mode) = std::env::var("ILUTEX_EXIT_CHILD") else {
+            return;
+        };
+        let err = match mode.as_str() {
+            "invalid-set" => match parse(&args(&["set", "zzzzzz"])) {
+                Err(e) => e,
+                Ok(_) => panic!("se esperaba Invalid"),
+            },
+            "invalid-bright" => match parse(&args(&["brightness", "oops"])) {
+                Err(e) => e,
+                Ok(_) => panic!("se esperaba Invalid"),
+            },
+            "invalid-anim" => match parse(&args(&["animation", "bad"])) {
+                Err(e) => e,
+                Ok(_) => panic!("se esperaba Invalid"),
+            },
+            "usage" => match parse(&args(&["desconocido"])) {
+                Err(e) => e,
+                Ok(_) => panic!("se esperaba Usage"),
+            },
+            "device" => Error::Io(io::Error::new(
+                io::ErrorKind::NotFound,
+                "no se encontró un LampArray admitido",
+            )),
+            other => panic!("modo hijo desconocido: {other}"),
+        };
+        let _ = writeln!(io::stderr(), "{BIN}: {err}");
+        std::process::exit(exit_code(&err));
+    }
+
+    fn spawn_exit_hijo(mode: &str) -> std::process::Output {
+        std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "cli::tests::h13_exit_codes_hijo"])
+            .env("ILUTEX_EXIT_CHILD", mode)
+            .env_remove("RUST_TEST_THREADS")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .output()
+            .expect("hijo H13")
+    }
+
+    #[test]
+    fn h13_procesos_invalid_y_usage_salen_2_device_1() {
+        for mode in ["invalid-set", "invalid-bright", "invalid-anim", "usage"] {
+            let out = spawn_exit_hijo(mode);
+            assert_eq!(
+                out.status.code(),
+                Some(2),
+                "modo={mode}\nstderr={}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            assert!(
+                String::from_utf8_lossy(&out.stderr).contains(BIN),
+                "stderr debe nombrar el binario: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+        }
+        let device = spawn_exit_hijo("device");
+        assert_eq!(
+            device.status.code(),
+            Some(1),
+            "stderr={}",
+            String::from_utf8_lossy(&device.stderr)
+        );
+    }
+
+    #[test]
+    fn h13_ayuda_pedida_sale_0() {
+        assert!(matches!(parse(&args(&["--help"])), Ok(Command::Help)));
+        assert!(matches!(parse(&args(&["-V"])), Ok(Command::Version)));
+        // Éxito de despacho sin hardware: Help/Version no abren el dispositivo.
+        match parse(&args(&["help"])).unwrap() {
+            Command::Help => {}
+            _ => panic!("help"),
+        }
     }
 }
