@@ -194,6 +194,8 @@ jobs:
             scripts/install-cli.sh scripts/install-gui.sh \
             scripts/smoke.sh scripts/check-installed.sh \
             scripts/check-version.sh scripts/test-install-root-fail.sh \
+            scripts/sync-product-version.sh scripts/open-release-pr.sh \
+            scripts/test-version-bump.sh \
             packaging/debian/postinst packaging/debian/prerm packaging/aur/PKGBUILD
       - name: desktop-file-validate
         run: |
