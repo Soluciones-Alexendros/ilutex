@@ -236,23 +236,26 @@ else
   bad "icono"
 fi
 
-# Receta de Arch para omarchy-pkgs: si el nombre o las rutas se separan de las
-# del producto, se publica un paquete que el resto del árbol no conoce.
+# Inventario AUR/Omarchy (H03): lista compartida + .SRCINFO + MANIFEST.
+if bash "${REPO_DIR}/scripts/test-aur-inventory.sh"; then
+  ok "ensayo inventario AUR/Omarchy"
+else
+  bad "ensayo inventario AUR/Omarchy"
+fi
+
+# Receta omarchy-pkgs: nombre + inventario común.
 OMARCHY_PKGBUILD="${REPO_DIR}/packaging/omarchy-pkgs/ilutex/PKGBUILD"
+SYS_INV="${REPO_DIR}/packaging/install-system-files.sh"
 if [ ! -f "$OMARCHY_PKGBUILD" ]; then
   bad "receta omarchy-pkgs ausente"
 elif ! bash -n "$OMARCHY_PKGBUILD"; then
   bad "receta omarchy-pkgs no parsea"
 elif ! grep -qx 'pkgname=ilutex' "$OMARCHY_PKGBUILD"; then
   bad "receta omarchy-pkgs con otro pkgname"
-elif ! grep -q 'target/release/ilutex' "$OMARCHY_PKGBUILD"; then
-  bad "receta omarchy-pkgs con otro binario"
-elif ! grep -q 'org.alexendros.ilutex.gschema.xml' "$OMARCHY_PKGBUILD"; then
-  bad "receta omarchy-pkgs con otro esquema"
-elif ! grep -q '70-ilutex.rules' "$OMARCHY_PKGBUILD"; then
-  bad "receta omarchy-pkgs sin regla udev"
-elif ! grep -q 'tmpfiles.d/ilutex.conf' "$OMARCHY_PKGBUILD"; then
-  bad "receta omarchy-pkgs sin tmpfiles"
+elif ! grep -q 'ilutex_install_system_files' "$OMARCHY_PKGBUILD"; then
+  bad "receta omarchy-pkgs sin inventario común"
+elif [ ! -f "$SYS_INV" ] || ! grep -q 'tmpfiles.d/ilutex.conf' "$SYS_INV"; then
+  bad "inventario común sin tmpfiles"
 else
   ok "receta omarchy-pkgs (ilutex)"
 fi
