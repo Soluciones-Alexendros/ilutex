@@ -1,12 +1,53 @@
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
+  --bg: Canvas;
+  --fg: CanvasText;
+  --muted: color-mix(in srgb, CanvasText 85%, transparent);
+  --btn-bg: ButtonFace;
+  --btn-fg: ButtonText;
+  --btn-border: GrayText;
+  --error: #b00020;
+  --focus: Highlight;
+  --swatch-border: transparent;
+  --help-bg: color-mix(in srgb, Canvas 92%, CanvasText 8%);
+  --help-border: GrayText;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f6f8;
+  --fg: #1a1d21;
+  --muted: #4a5560;
+  --btn-bg: #e8ecf0;
+  --btn-fg: #1a1d21;
+  --btn-border: #8a939c;
+  --error: #b00020;
+  --focus: #0b57d0;
+  --swatch-border: #c5ccd3;
+  --help-bg: #ffffff;
+  --help-border: #8a939c;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121417;
+  --fg: #e8eaed;
+  --muted: #a8b0b8;
+  --btn-bg: #2a2f36;
+  --btn-fg: #e8eaed;
+  --btn-border: #6b737c;
+  --error: #ff8a80;
+  --focus: #8ab4f8;
+  --swatch-border: #4a5158;
+  --help-bg: #1c2128;
+  --help-border: #6b737c;
 }
 
 body {
   margin: 0;
-  background: Canvas;
-  color: CanvasText;
+  background: var(--bg);
+  color: var(--fg);
 }
 
 .app {
@@ -23,11 +64,11 @@ body {
 
 .status-line {
   font-size: 0.9rem;
-  opacity: 0.85;
+  color: var(--muted);
 }
 
 .error {
-  color: #b00020;
+  color: var(--error);
   font-weight: 600;
 }
 
@@ -40,13 +81,18 @@ body {
 .swatch {
   width: 100%;
   aspect-ratio: 1;
-  border: 2px solid transparent;
+  border: 2px solid var(--swatch-border);
   border-radius: 8px;
   cursor: pointer;
 }
 
+.swatch[aria-current="true"] {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .swatch:focus-visible {
-  outline: 3px solid Highlight;
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -62,14 +108,55 @@ button {
   min-width: 44px;
   padding: 0.5rem 0.75rem;
   border-radius: 8px;
-  border: 1px solid GrayText;
-  background: ButtonFace;
-  color: ButtonText;
+  border: 1px solid var(--btn-border);
+  background: var(--btn-bg);
+  color: var(--btn-fg);
   cursor: pointer;
 }
 
 button:focus-visible {
-  outline: 3px solid Highlight;
+  outline: 3px solid var(--focus);
+}
+
+.help-dialog {
+  border: 1px solid var(--help-border);
+  border-radius: 12px;
+  background: var(--help-bg);
+  color: var(--fg);
+  max-width: 28rem;
+  padding: 1rem 1.25rem 1.25rem;
+}
+
+.help-dialog::backdrop {
+  background: color-mix(in srgb, CanvasText 45%, transparent);
+}
+
+.help-dialog h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+.help-dialog table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.help-dialog th,
+.help-dialog td {
+  text-align: left;
+  padding: 0.35rem 0.4rem;
+  border-bottom: 1px solid var(--help-border);
+  vertical-align: top;
+}
+
+.help-dialog kbd {
+  font-family: ui-monospace, monospace;
+  font-size: 0.85em;
+}
+
+.help-dialog .actions {
+  margin-top: 0.75rem;
 }
 
 @media (forced-colors: active) {
@@ -80,6 +167,6 @@ button:focus-visible {
 
 @media (prefers-contrast: more) {
   .status-line {
-    opacity: 1;
+    color: var(--fg);
   }
 }
