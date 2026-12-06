@@ -5,7 +5,7 @@ set -euo pipefail
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/install-common.sh
 . "${SCRIPTS_DIR}/install-common.sh"
-resolve_install_paths "$SCRIPTS_DIR"
+resolve_install_paths "$SCRIPTS_DIR" || exit $?
 
 BIN_DST="${HOME}/.local/bin"
 UNIT_DST="${HOME}/.config/systemd/user"

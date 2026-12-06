@@ -84,7 +84,8 @@ empaquetado que usa pkexec), `etc/udev/rules.d/70-ilutex.rules` (regla
 activa), `usr/lib/sysusers.d/ilutex.conf`, `usr/lib/tmpfiles.d/ilutex.conf` y
 el candado `run/ilutex/writer.lock` (modos `0750`/`0660`).
 
-- Sin `ILUTEX_ROOT` (o relativa), el instalador funciona en vivo como siempre.
+- Sin `ILUTEX_ROOT`, el instalador funciona en vivo como siempre.
+- Con `ILUTEX_ROOT` relativa el instalador sale **2** y no toca el host.
 - El modo offline **no usa sudo** ni `udevadm` y no depende de systemd: el
   candado se crea directamente. La propiedad `root:ilutex` la fija quien
   instale ese root como root (p. ej. el empaquetador).

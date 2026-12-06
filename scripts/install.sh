@@ -136,7 +136,7 @@ if [ -n "${ILUTEX_RELEASE_DIR:-}" ]; then
   fi
 fi
 
-# Offline: solo CLI/root (sin GUI).
+# Offline: solo CLI/root (sin GUI). Relativa → sale 2 sin tocar el host.
 if [ -n "${ILUTEX_ROOT:-}" ]; then
   case "$ILUTEX_ROOT" in
     /*)
@@ -144,8 +144,8 @@ if [ -n "${ILUTEX_ROOT:-}" ]; then
       exit $?
       ;;
     *)
-      echo "    aviso: ILUTEX_ROOT debe ser absoluta; se ignora" >&2
-      unset ILUTEX_ROOT
+      echo "error: ILUTEX_ROOT debe ser una ruta absoluta (recibido: ${ILUTEX_ROOT})" >&2
+      exit 2
       ;;
   esac
 fi

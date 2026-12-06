@@ -166,15 +166,15 @@ else
   bad "install bandeja Omarchy"
 fi
 
-# Instalación offline (ILUTEX_ROOT): los ficheros root y el candado se
-# materializan sin sudo ni systemd/udev vivos. Corre rápido porque el modo
-# offline corta antes de compilar.
-stage_dir="$(mktemp -d)"
-if ILUTEX_ROOT="$stage_dir" bash "${REPO_DIR}/scripts/install.sh" >/dev/null 2>&1; then
-  ok "instalación offline (ILUTEX_ROOT) sale 0"
+# Instalación offline (ILUTEX_ROOT): ensayo H14 (relativa/absoluta/mínimo)
+# más comprobación del árbol y modos del candado.
+if bash "${REPO_DIR}/scripts/test-ilutex-root.sh"; then
+  ok "ensayo ILUTEX_ROOT (H14)"
 else
-  bad "instalación offline (ILUTEX_ROOT)"
+  bad "ensayo ILUTEX_ROOT (H14)"
 fi
+stage_dir="$(mktemp -d)"
+ILUTEX_ROOT="$stage_dir" bash "${REPO_DIR}/scripts/install.sh" >/dev/null 2>&1 || true
 stage_ok=1
 for rel in \
   "etc/udev/rules.d/70-ilutex.rules" \

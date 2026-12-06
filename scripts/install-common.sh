@@ -80,7 +80,10 @@ resolve_install_paths() {
   if [ -n "${ILUTEX_ROOT:-}" ]; then
     case "$ILUTEX_ROOT" in
       /*) stage_root="$ILUTEX_ROOT" ;;
-      *) echo "    aviso: ILUTEX_ROOT debe ser absoluta; se ignora" >&2 ;;
+      *)
+        echo "error: ILUTEX_ROOT debe ser una ruta absoluta (recibido: ${ILUTEX_ROOT})" >&2
+        return 2
+        ;;
     esac
   fi
   # Las leen install-cli.sh e install-gui.sh; export las marca como contrato.
