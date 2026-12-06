@@ -116,9 +116,7 @@ impl Backend for RealBackend {
     }
 
     fn stop_animation(&self) -> Result<(), String> {
-        self.anim
-            .stop()
-            .map_err(|e| permissions::explain_error(&e))
+        self.anim.stop().map_err(|e| permissions::explain_error(&e))
     }
 }
 

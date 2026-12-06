@@ -46,8 +46,7 @@ pub struct CliSpawner;
 
 impl CliSpawner {
     fn bin() -> PathBuf {
-        std::env::var_os("ILUTEX_CLI_PATH")
-            .map_or_else(|| PathBuf::from("ilutex"), PathBuf::from)
+        std::env::var_os("ILUTEX_CLI_PATH").map_or_else(|| PathBuf::from("ilutex"), PathBuf::from)
     }
 }
 
@@ -56,7 +55,10 @@ impl Spawner for CliSpawner {
         let bin = Self::bin();
         let base = bin.file_name().and_then(|n| n.to_str()).unwrap_or("");
         if !KNOWN_ANIM_BASENAMES.contains(&base) {
-            return Err(format!("binario inesperado para animación: {}", bin.display()));
+            return Err(format!(
+                "binario inesperado para animación: {}",
+                bin.display()
+            ));
         }
         Command::new(&bin)
             .args(args)
@@ -180,31 +182,29 @@ impl AnimationController {
 
     fn watch_child(&self) {
         let ctl = self.clone();
-        thread::spawn(move || {
-            loop {
-                thread::sleep(Duration::from_millis(50));
-                let Ok(mut g) = ctl.inner.lock() else {
-                    return;
-                };
-                let Some(ref mut child) = g.child else {
-                    return;
-                };
-                match child.try_wait() {
-                    Ok(Some(status)) => {
-                        g.child = None;
-                        if status.success() {
-                            g.phase = Phase::Finished;
-                        } else {
-                            g.phase = Phase::Failed(format!("animación salió con {status}"));
-                        }
-                        return;
+        thread::spawn(move || loop {
+            thread::sleep(Duration::from_millis(50));
+            let Ok(mut g) = ctl.inner.lock() else {
+                return;
+            };
+            let Some(ref mut child) = g.child else {
+                return;
+            };
+            match child.try_wait() {
+                Ok(Some(status)) => {
+                    g.child = None;
+                    if status.success() {
+                        g.phase = Phase::Finished;
+                    } else {
+                        g.phase = Phase::Failed(format!("animación salió con {status}"));
                     }
-                    Ok(None) => {}
-                    Err(e) => {
-                        g.child = None;
-                        g.phase = Phase::Failed(format!("animación: {e}"));
-                        return;
-                    }
+                    return;
+                }
+                Ok(None) => {}
+                Err(e) => {
+                    g.child = None;
+                    g.phase = Phase::Failed(format!("animación: {e}"));
+                    return;
                 }
             }
         });
@@ -274,9 +274,7 @@ mod tests {
                     return Err("stop simulado falló".into());
                 }
                 // Proceso trivial que termina ya.
-                return Command::new("true")
-                    .spawn()
-                    .map_err(|e| e.to_string());
+                return Command::new("true").spawn().map_err(|e| e.to_string());
             }
             if self.fail_animation.load(Ordering::SeqCst) {
                 return Err("arranque simulado falló".into());
@@ -354,5 +352,4 @@ mod tests {
             None => std::env::remove_var("ILUTEX_CLI_PATH"),
         }
     }
-
 }
