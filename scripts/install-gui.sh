@@ -61,35 +61,11 @@ if command -v systemctl >/dev/null 2>&1; then
   fi
 fi
 
-# Aparta una barra Waybar propia: en Omarchy la barra es Quickshell y tener
-# las dos duplica la barra superior. Se mueve con respaldo (no se borra).
-evict_foreign_waybar() {
-  if [ -d "${HOME}/.config/waybar" ]; then
-    local backup
-    backup="${HOME}/.config/waybar.ilutex-backup-$(date +%Y%m%d%H%M%S)"
-    mv "${HOME}/.config/waybar" "$backup" 2>/dev/null \
-      && echo "    barra waybar apartada en $backup (Omarchy ya tiene la suya)"
-  fi
-  if pgrep -x waybar >/dev/null 2>&1; then
-    pkill -x waybar 2>/dev/null && echo "    proceso waybar detenido (duplicaba la barra)"
-  fi
-}
-
+# Omarchy: la bandeja la pinta Quickshell. No movemos Waybar ni añadimos
+# widgets automáticamente; solo dejamos la pista en texto.
 if [ -d /usr/share/omarchy ]; then
   echo "==> ilutex: Omarchy detectado — la bandeja la pinta su shell (Quickshell)"
-  shell_json="${HOME}/.config/omarchy/shell.json"
-  if [ -f "$shell_json" ] && ! grep -q "omarchy.tray" "$shell_json"; then
-    if command -v omarchy >/dev/null 2>&1 \
-      && omarchy bar add omarchy.tray --section right >/dev/null 2>&1; then
-      echo "    widget omarchy.tray añadido a la barra"
-    else
-      echo "    aviso: la barra no tiene el widget de bandeja" >&2
-      echo "    pista: omarchy bar add omarchy.tray --section right" >&2
-    fi
-  else
-    echo "    el icono aparece en el widget omarchy.tray de la barra"
-  fi
-  evict_foreign_waybar
+  echo "    pista: si no ves el icono, omarchy bar add omarchy.tray --section right" >&2
 fi
 
 echo "OK: mesa Tauri instalada. Prueba con: ilutex-gui"
