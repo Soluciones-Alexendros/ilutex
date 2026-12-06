@@ -13,8 +13,7 @@ makedepends=('cargo' 'pnpm' 'node-js' 'gettext')
 optdepends=('libayatana-appindicator: bandeja SNI')
 conflicts=('kbd-rgb' 'keybackcon')
 replaces=('kbd-rgb' 'keybackcon')
-# Checksum del tarball del tag: pendiente hasta que exista v4.0.0 (PR16).
-sha256sums=('SKIP')
+sha256sums=('5947b09437586a3c3492fca83709ceded10fa52b4645d3f4f7295d5c9a42b178')
 source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
 
 build() {

@@ -7,8 +7,8 @@ de usuario de systemd y la licencia.
 
 ## Estado
 
-`pkgver=4.0.0` con dependencias WebKitGTK/GTK3. El `sha256sums=SKIP` sigue
-**pendiente** hasta que exista el tag `v4.0.0` (entonces `updpkgsums`). La
+`pkgver=4.0.0` con dependencias WebKitGTK/GTK3 y `sha256sums` del tarball
+del tag `v4.0.0`. Recalcula con `updpkgsums` si regeneras el tag. La
 instalación de sistema (binarios, udev, sysusers, tmpfiles, unidades, icono)
 vive en `packaging/install-system-files.sh`, compartido con Omarchy.
 **El paquete no está publicado en AUR**; sin `devtools`, el chroot limpio
