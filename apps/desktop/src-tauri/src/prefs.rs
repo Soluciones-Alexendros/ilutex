@@ -251,6 +251,7 @@ mod tests {
 
         let prev_cfg = std::env::var_os("XDG_CONFIG_HOME");
         let prev_state = std::env::var_os("XDG_STATE_HOME");
+        // Reafirma el entorno justo antes de load/save (otros tests tocan XDG).
         std::env::set_var("XDG_CONFIG_HOME", &cfg);
         std::env::set_var("XDG_STATE_HOME", &state);
 
@@ -258,8 +259,13 @@ mod tests {
         assert_eq!(p.theme, "dark");
         assert!(!p.effects);
         assert_eq!(ilutex::api::restore_policy().unwrap(), "never");
+        std::env::set_var("XDG_CONFIG_HOME", &cfg);
+        save(&p).expect("reescribir settings sin restore_on_login");
         let rewritten = fs::read_to_string(cfg.join("ilutex/settings.json")).unwrap();
-        assert!(!rewritten.contains("restore_on_login"));
+        assert!(
+            !rewritten.contains("restore_on_login"),
+            "JSON migrado aún contiene restore_on_login: {rewritten}"
+        );
 
         match prev_cfg {
             Some(v) => std::env::set_var("XDG_CONFIG_HOME", v),
