@@ -156,25 +156,28 @@ else
   bad "bandeja: fuentes de arranque"
 fi
 
-# Omarchy: su barra es Quickshell; el instalador no debe sugerir Waybar.
-if grep -q 'omarchy bar add omarchy.tray' "${REPO_DIR}/scripts/install-gui.sh" \
-  && grep -q 'config/waybar.ilutex-backup' "${REPO_DIR}/scripts/install-gui.sh" \
-  && ! grep -q 'sudo pacman -S waybar' "${REPO_DIR}/scripts/install-gui.sh" \
-  && ! grep -q 'sudo pacman -S waybar' "${REPO_DIR}/scripts/install.sh"; then
-  ok "install-gui.sh adapta la bandeja a Omarchy sin duplicar barra"
+# Omarchy: solo pista en texto; no respalda Waybar ni añade el widget solo.
+if grep -q 'pista:.*omarchy bar add omarchy.tray' "${REPO_DIR}/scripts/install-gui.sh" \
+  && ! grep -qE 'evict_foreign_waybar|waybar\.ilutex-backup|pkill -x waybar' \
+       "${REPO_DIR}/scripts/install-gui.sh" \
+  && ! grep -q 'omarchy bar add omarchy.tray --section right >/dev/null' \
+       "${REPO_DIR}/scripts/install-gui.sh" \
+  && ! grep -q 'pacman -S waybar' "${REPO_DIR}/scripts/install-gui.sh" \
+  && ! grep -q 'pacman -S waybar' "${REPO_DIR}/scripts/install.sh"; then
+  ok "install-gui no muta Waybar ni añade widgets Omarchy"
 else
   bad "install bandeja Omarchy"
 fi
 
-# Instalación offline (ILUTEX_ROOT): los ficheros root y el candado se
-# materializan sin sudo ni systemd/udev vivos. Corre rápido porque el modo
-# offline corta antes de compilar.
-stage_dir="$(mktemp -d)"
-if ILUTEX_ROOT="$stage_dir" bash "${REPO_DIR}/scripts/install.sh" >/dev/null 2>&1; then
-  ok "instalación offline (ILUTEX_ROOT) sale 0"
+# Instalación offline (ILUTEX_ROOT): ensayo H14 (relativa/absoluta/mínimo)
+# más comprobación del árbol y modos del candado.
+if bash "${REPO_DIR}/scripts/test-ilutex-root.sh"; then
+  ok "ensayo ILUTEX_ROOT (H14)"
 else
-  bad "instalación offline (ILUTEX_ROOT)"
+  bad "ensayo ILUTEX_ROOT (H14)"
 fi
+stage_dir="$(mktemp -d)"
+ILUTEX_ROOT="$stage_dir" bash "${REPO_DIR}/scripts/install.sh" >/dev/null 2>&1 || true
 stage_ok=1
 for rel in \
   "etc/udev/rules.d/70-ilutex.rules" \
@@ -197,6 +200,13 @@ else
   bad "offline: modos del candado"
 fi
 rm -rf "$stage_dir"
+
+# Árbol de release (H01): preflight sin WebKit ni privilegios.
+if bash "${REPO_DIR}/scripts/test-release-install.sh"; then
+  ok "ensayo release-tree → instalar"
+else
+  bad "ensayo release-tree → instalar"
+fi
 
 if ! rg -q 'pkexec|Command::new\("sudo"\)' "${REPO_DIR}/apps/desktop/src-tauri/src" \
   --glob '!permissions.rs' 2>/dev/null; then
@@ -226,23 +236,26 @@ else
   bad "icono"
 fi
 
-# Receta de Arch para omarchy-pkgs: si el nombre o las rutas se separan de las
-# del producto, se publica un paquete que el resto del árbol no conoce.
+# Inventario AUR/Omarchy (H03): lista compartida + .SRCINFO + MANIFEST.
+if bash "${REPO_DIR}/scripts/test-aur-inventory.sh"; then
+  ok "ensayo inventario AUR/Omarchy"
+else
+  bad "ensayo inventario AUR/Omarchy"
+fi
+
+# Receta omarchy-pkgs: nombre + inventario común.
 OMARCHY_PKGBUILD="${REPO_DIR}/packaging/omarchy-pkgs/ilutex/PKGBUILD"
+SYS_INV="${REPO_DIR}/packaging/install-system-files.sh"
 if [ ! -f "$OMARCHY_PKGBUILD" ]; then
   bad "receta omarchy-pkgs ausente"
 elif ! bash -n "$OMARCHY_PKGBUILD"; then
   bad "receta omarchy-pkgs no parsea"
 elif ! grep -qx 'pkgname=ilutex' "$OMARCHY_PKGBUILD"; then
   bad "receta omarchy-pkgs con otro pkgname"
-elif ! grep -q 'target/release/ilutex' "$OMARCHY_PKGBUILD"; then
-  bad "receta omarchy-pkgs con otro binario"
-elif ! grep -q 'org.alexendros.ilutex.gschema.xml' "$OMARCHY_PKGBUILD"; then
-  bad "receta omarchy-pkgs con otro esquema"
-elif ! grep -q '70-ilutex.rules' "$OMARCHY_PKGBUILD"; then
-  bad "receta omarchy-pkgs sin regla udev"
-elif ! grep -q 'tmpfiles.d/ilutex.conf' "$OMARCHY_PKGBUILD"; then
-  bad "receta omarchy-pkgs sin tmpfiles"
+elif ! grep -q 'ilutex_install_system_files' "$OMARCHY_PKGBUILD"; then
+  bad "receta omarchy-pkgs sin inventario común"
+elif [ ! -f "$SYS_INV" ] || ! grep -q 'tmpfiles.d/ilutex.conf' "$SYS_INV"; then
+  bad "inventario común sin tmpfiles"
 else
   ok "receta omarchy-pkgs (ilutex)"
 fi
@@ -308,6 +321,27 @@ if bash "${REPO_DIR}/scripts/test-version-bump.sh"; then
   ok "version bump (sync + PR sin tag)"
 else
   bad "version bump"
+fi
+
+# Ensayo .deb en contenedor: PASS real o not_run con motivo (nunca PASS falso).
+deb_out="$(bash "${REPO_DIR}/scripts/test-deb-install.sh" 2>&1 || true)"
+case "$deb_out" in
+  PASS:*)
+    ok "ensayo .deb en contenedor"
+    ;;
+  not_run:*)
+    ok "ensayo .deb (${deb_out})"
+    ;;
+  *)
+    bad "ensayo .deb (${deb_out:-sin salida})"
+    ;;
+esac
+
+# npm installWriterLock: sin éxito falso si falla un paso; udev ≠ candado.
+if node "${REPO_DIR}/scripts/test-npm-writer-lock.js"; then
+  ok "npm writer lock (H17)"
+else
+  bad "npm writer lock (H17)"
 fi
 
 if [ "$fail" -ne 0 ]; then say "SMOKE: fallos detectados"; exit 1; fi

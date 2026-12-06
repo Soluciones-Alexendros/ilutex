@@ -49,36 +49,43 @@ in_ilutex_group() {
 }
 
 # Sustituye dst solo si el contenido difiere (idempotente: mtime estable).
-# Devuelve 0 si escribió, 1 si ya era idéntico.
+# Siempre sale 0: idéntico no es error (compatible con set -e en reinstalación).
 install_if_changed() {
   local src="$1" dst="$2" mode="${3:-644}"
   if [ -f "$dst" ] && cmp -s "$src" "$dst"; then
-    return 1
+    return 0
   fi
   install -m"$mode" "$src" "$dst"
-  return 0
 }
 
 # Resuelve el árbol fuente: tarball de --release o el repo que contiene scripts/.
 # Variables de salida (las leen install-cli.sh e install-gui.sh):
-# ILUTEX_TREE, ILUTEX_BIN_SRC, stage_root.
+# ILUTEX_TREE, ILUTEX_BIN_SRC, ILUTEX_GUI_BIN, ILUTEX_TRAY_BIN, stage_root.
+# Con ILUTEX_RELEASE_DIR los tres binarios viven en la raíz del tarball.
 resolve_install_paths() {
   local scripts_dir="$1"
   if [ -n "${ILUTEX_RELEASE_DIR:-}" ]; then
     ILUTEX_TREE="$(cd "${ILUTEX_RELEASE_DIR}" && pwd)"
     ILUTEX_BIN_SRC="${ILUTEX_TREE}/ilutex"
+    ILUTEX_GUI_BIN="${ILUTEX_TREE}/ilutex-gui"
+    ILUTEX_TRAY_BIN="${ILUTEX_TREE}/ilutex-gui-tray"
   else
     ILUTEX_TREE="$(cd "${scripts_dir}/.." && pwd)"
     ILUTEX_BIN_SRC="${ILUTEX_TREE}/target/release/ilutex"
+    ILUTEX_GUI_BIN="${ILUTEX_TREE}/target/release/ilutex-gui"
+    ILUTEX_TRAY_BIN="${ILUTEX_TREE}/target/release/ilutex-gui-tray"
   fi
 
   stage_root=""
   if [ -n "${ILUTEX_ROOT:-}" ]; then
     case "$ILUTEX_ROOT" in
       /*) stage_root="$ILUTEX_ROOT" ;;
-      *) echo "    aviso: ILUTEX_ROOT debe ser absoluta; se ignora" >&2 ;;
+      *)
+        echo "error: ILUTEX_ROOT debe ser una ruta absoluta (recibido: ${ILUTEX_ROOT})" >&2
+        return 2
+        ;;
     esac
   fi
   # Las leen install-cli.sh e install-gui.sh; export las marca como contrato.
-  export ILUTEX_TREE ILUTEX_BIN_SRC stage_root
+  export ILUTEX_TREE ILUTEX_BIN_SRC ILUTEX_GUI_BIN ILUTEX_TRAY_BIN stage_root
 }

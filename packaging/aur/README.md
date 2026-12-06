@@ -7,10 +7,13 @@ de usuario de systemd y la licencia.
 
 ## Estado
 
-La receta compila y el `sha256sums` apunta al tarball del tag vigente,
-pero **el paquete no está publicado en AUR** y falta la prueba en un chroot
-limpio. Hasta entonces el canal acreditado es el script local o el binario
-de la release (ver `docs/compatibility/matriz.md`).
+`pkgver=4.0.0` con dependencias WebKitGTK/GTK3. El `sha256sums=SKIP` sigue
+**pendiente** hasta que exista el tag `v4.0.0` (entonces `updpkgsums`). La
+instalación de sistema (binarios, udev, sysusers, tmpfiles, unidades, icono)
+vive en `packaging/install-system-files.sh`, compartido con Omarchy.
+**El paquete no está publicado en AUR**; sin `devtools`, el chroot limpio
+queda `not_run`. Canal acreditado: script local o binario de release
+(ver `docs/compatibility/matriz.md`).
 
 ## Antes de publicar (obligatorio)
 
@@ -59,13 +62,10 @@ cd ilutex && git add PKGBUILD .SRCINFO && git commit -m "ilutex <versión>-1" &&
 - `conflicts`/`replaces=('kbd-rgb' 'keybackcon')`: `ilutex` sustituye a los
   paquetes anteriores; el estado heredado en `~/.local/state` se sigue
   leyendo.
-- Dependencias opcionales de la GUI (`ilutex-gui`): `python-gobject`,
-  `gtk4`, `libadwaita`, `libayatana-appindicator` (solo necesarias para el
-  panel gráfico; el CLI funciona sin ellas; `libayatana-appindicator` solo
-  para el indicador de bandeja).
-- Compilación aislada con `cargo build --release --locked --features ilutex-desktop/custom-protocol` (sin red extra; el feature embebe el front)
-  más `msgfmt` (`gettext`, en `makedepends`) para compilar los catálogos
-  (`/usr/share/locale/{es,en}/LC_MESSAGES/ilutex.mo`); el schema GSettings va
+- Dependencias de la mesa: `webkit2gtk-4.1` y `gtk3` (hard); opcional
+  `libayatana-appindicator` para host SNI.
+- Compilación: `cargo build --release --locked` con
+  `ilutex-desktop/custom-protocol` (front embebido). El schema GSettings va
   a `/usr/share/glib-2.0/schemas/` y lo recompilan los hooks de
   glib2/pacman (sin scriptlets propios).
 - **Instalar ≠ autorizar**: el paquete crea el grupo `ilutex` y el candado

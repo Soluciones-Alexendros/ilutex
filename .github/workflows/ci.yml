@@ -196,6 +196,7 @@ jobs:
             scripts/check-version.sh scripts/test-install-root-fail.sh \
             scripts/sync-product-version.sh scripts/open-release-pr.sh \
             scripts/test-version-bump.sh \
+            scripts/test-deb-install.sh \
             packaging/debian/postinst packaging/debian/prerm packaging/aur/PKGBUILD
       - name: desktop-file-validate
         run: |
@@ -331,6 +332,22 @@ jobs:
           set -euo pipefail
           cargo install cargo-deb --locked --version 3.0.0
           cargo deb -p ilutex --no-build
+      - name: Ensayo instalar .deb en contenedor desechable
+        run: |
+          set -euo pipefail
+          out="$(bash scripts/test-deb-install.sh)"
+          echo "$out"
+          case "$out" in
+            PASS:*) ;;
+            not_run:*)
+              echo "::error::ensayo .deb en not_run en CI desktop (se exige PASS): $out"
+              exit 1
+              ;;
+            *)
+              echo "::error::ensayo .deb falló: $out"
+              exit 1
+              ;;
+          esac
       - name: Umbrales de tamaño (A7)
         run: |
           set -euo pipefail
