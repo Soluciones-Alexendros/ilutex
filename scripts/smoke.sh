@@ -156,12 +156,15 @@ else
   bad "bandeja: fuentes de arranque"
 fi
 
-# Omarchy: su barra es Quickshell; el instalador no debe sugerir Waybar.
-if grep -q 'omarchy bar add omarchy.tray' "${REPO_DIR}/scripts/install-gui.sh" \
-  && grep -q 'config/waybar.ilutex-backup' "${REPO_DIR}/scripts/install-gui.sh" \
-  && ! grep -q 'sudo pacman -S waybar' "${REPO_DIR}/scripts/install-gui.sh" \
-  && ! grep -q 'sudo pacman -S waybar' "${REPO_DIR}/scripts/install.sh"; then
-  ok "install-gui.sh adapta la bandeja a Omarchy sin duplicar barra"
+# Omarchy: solo pista en texto; no respalda Waybar ni añade el widget solo.
+if grep -q 'pista:.*omarchy bar add omarchy.tray' "${REPO_DIR}/scripts/install-gui.sh" \
+  && ! grep -qE 'evict_foreign_waybar|waybar\.ilutex-backup|pkill -x waybar' \
+       "${REPO_DIR}/scripts/install-gui.sh" \
+  && ! grep -q 'omarchy bar add omarchy.tray --section right >/dev/null' \
+       "${REPO_DIR}/scripts/install-gui.sh" \
+  && ! grep -q 'pacman -S waybar' "${REPO_DIR}/scripts/install-gui.sh" \
+  && ! grep -q 'pacman -S waybar' "${REPO_DIR}/scripts/install.sh"; then
+  ok "install-gui no muta Waybar ni añade widgets Omarchy"
 else
   bad "install bandeja Omarchy"
 fi
