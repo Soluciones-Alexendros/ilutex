@@ -13,12 +13,9 @@ DESK_DST="${HOME}/.local/share/applications"
 ICON_DST="${HOME}/.local/share/icons/hicolor/scalable/apps"
 SCHEMA_DST="${HOME}/.local/share/glib-2.0/schemas"
 
-GUI_BIN="${ILUTEX_TREE}/target/release/ilutex-gui"
-TRAY_BIN="${ILUTEX_TREE}/target/release/ilutex-gui-tray"
-
 if [ -n "${ILUTEX_RELEASE_DIR:-}" ]; then
-  if [ ! -x "$GUI_BIN" ] || [ ! -x "$TRAY_BIN" ]; then
-    echo "error: la release no trae ilutex-gui e ilutex-gui-tray" >&2
+  if [ ! -x "${ILUTEX_GUI_BIN}" ] || [ ! -x "${ILUTEX_TRAY_BIN}" ]; then
+    echo "error: la release no trae ilutex-gui e ilutex-gui-tray en la raíz del tarball" >&2
     exit 1
   fi
 else
@@ -30,8 +27,8 @@ else
 fi
 
 mkdir -p "${BIN_DST}"
-install -m755 "${GUI_BIN}" "${BIN_DST}/ilutex-gui"
-install -m755 "${TRAY_BIN}" "${BIN_DST}/ilutex-gui-tray"
+install -m755 "${ILUTEX_GUI_BIN}" "${BIN_DST}/ilutex-gui"
+install -m755 "${ILUTEX_TRAY_BIN}" "${BIN_DST}/ilutex-gui-tray"
 
 mkdir -p "${ICON_DST}" "${DESK_DST}"
 install -m644 "${ILUTEX_TREE}/assets/icons/ilutex.svg" "${ICON_DST}/ilutex.svg"

@@ -92,6 +92,28 @@ el candado `run/ilutex/writer.lock` (modos `0750`/`0660`).
   `ilutex` en `$ILUTEX_ROOT/etc/group` (best-effort).
 - La GUI (`install-gui.sh`) no participa en `ILUTEX_ROOT`.
 
+## Árbol de release (tarball)
+
+Un solo contrato en `scripts/release-tree.sh`:
+
+| Operación | Qué hace |
+| --- | --- |
+| `stage_release_tree DEST` / `scripts/release-tree.sh stage DEST` | Copia desde el repo y `target/release/`: `ilutex`, `ilutex-gui`, `ilutex-gui-tray`, `assets/icons/ilutex.svg`, `packaging/{desktop,systemd,glib,udev,sysusers.d,tmpfiles.d}`, `README.md`, `LICENSE`, `CHANGELOG.md`. Falla si falta un origen. |
+| `check_release_tree DIR` / `scripts/release-tree.sh check DIR` | Exige esas rutas y que los tres binarios sean ejecutables. Sale **2** si falta algo. |
+
+`release.yml` empaqueta con ese script (no copia a mano). Con
+`ILUTEX_RELEASE_DIR`, el instalador resuelve los tres binarios en la **raíz**
+del tarball (no en `target/release/`). `install.sh` llama a
+`check_release_tree` **antes** de `install-cli.sh`, `sudo`, `cargo` o `pnpm`.
+
+Ensayo local sin privilegios ni WebKit:
+
+```bash
+bash scripts/test-release-install.sh
+```
+
+Enganchado en `make smoke` / `scripts/smoke.sh`.
+
 ## Instaladores separados y `--release`
 
 | Script | Privilegio | Qué instala |
@@ -107,7 +129,8 @@ el candado `run/ilutex/writer.lock` (modos `0750`/`0660`).
 Descarga `ilutex-v3.1.1-linux-x86_64.tar.gz` y `SHA256SUMS`, ejecuta
 `sha256sum -c SHA256SUMS --ignore-missing` y, si `gh auth status` es OK,
 `gh attestation verify … --repo Soluciones-Alexendros/ilutex`. Sin
-`--release` no hay red: se compila el árbol local.
+`--release` no hay red: se compila el árbol local. El tarball debe cumplir
+el contrato de `check_release_tree` o la instalación sale 2 sin copiar.
 
 **udev y pkexec.** El origen privilegiado es siempre
 `/usr/lib/udev/rules.d/70-ilutex.rules` (mismo path que el `.deb`). La

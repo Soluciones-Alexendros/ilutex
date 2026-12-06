@@ -61,15 +61,20 @@ install_if_changed() {
 
 # Resuelve el árbol fuente: tarball de --release o el repo que contiene scripts/.
 # Variables de salida (las leen install-cli.sh e install-gui.sh):
-# ILUTEX_TREE, ILUTEX_BIN_SRC, stage_root.
+# ILUTEX_TREE, ILUTEX_BIN_SRC, ILUTEX_GUI_BIN, ILUTEX_TRAY_BIN, stage_root.
+# Con ILUTEX_RELEASE_DIR los tres binarios viven en la raíz del tarball.
 resolve_install_paths() {
   local scripts_dir="$1"
   if [ -n "${ILUTEX_RELEASE_DIR:-}" ]; then
     ILUTEX_TREE="$(cd "${ILUTEX_RELEASE_DIR}" && pwd)"
     ILUTEX_BIN_SRC="${ILUTEX_TREE}/ilutex"
+    ILUTEX_GUI_BIN="${ILUTEX_TREE}/ilutex-gui"
+    ILUTEX_TRAY_BIN="${ILUTEX_TREE}/ilutex-gui-tray"
   else
     ILUTEX_TREE="$(cd "${scripts_dir}/.." && pwd)"
     ILUTEX_BIN_SRC="${ILUTEX_TREE}/target/release/ilutex"
+    ILUTEX_GUI_BIN="${ILUTEX_TREE}/target/release/ilutex-gui"
+    ILUTEX_TRAY_BIN="${ILUTEX_TREE}/target/release/ilutex-gui-tray"
   fi
 
   stage_root=""
@@ -80,5 +85,5 @@ resolve_install_paths() {
     esac
   fi
   # Las leen install-cli.sh e install-gui.sh; export las marca como contrato.
-  export ILUTEX_TREE ILUTEX_BIN_SRC stage_root
+  export ILUTEX_TREE ILUTEX_BIN_SRC ILUTEX_GUI_BIN ILUTEX_TRAY_BIN stage_root
 }

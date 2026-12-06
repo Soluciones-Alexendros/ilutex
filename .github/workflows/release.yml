@@ -63,14 +63,12 @@ jobs:
           cargo install cargo-cyclonedx --locked
       - name: Empaquetar tarball fuente de instalación
         run: |
+          set -euo pipefail
           VER="$(grep -m1 '^version' crates/ilutex-cli/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
           DIST="ilutex-v${VER}-linux-x86_64"
-          mkdir -p "dist/${DIST}"
-          cp target/release/ilutex "dist/${DIST}/"
-          cp target/release/ilutex-gui "dist/${DIST}/"
-          cp target/release/ilutex-gui-tray "dist/${DIST}/"
-          cp -r packaging "dist/${DIST}/"
-          cp README.md LICENSE CHANGELOG.md "dist/${DIST}/"
+          mkdir -p dist
+          bash scripts/release-tree.sh stage "dist/${DIST}"
+          bash scripts/release-tree.sh check "dist/${DIST}"
           (cd "dist/${DIST}" && sha256sum ilutex ilutex-gui ilutex-gui-tray > SHA256SUMS)
           tar -czf "dist/${DIST}.tar.gz" -C dist "${DIST}"
       - name: Catálogos i18n (coherencia)

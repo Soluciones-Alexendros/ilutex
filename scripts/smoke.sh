@@ -198,6 +198,13 @@ else
 fi
 rm -rf "$stage_dir"
 
+# Árbol de release (H01): preflight sin WebKit ni privilegios.
+if bash "${REPO_DIR}/scripts/test-release-install.sh"; then
+  ok "ensayo release-tree → instalar"
+else
+  bad "ensayo release-tree → instalar"
+fi
+
 if ! rg -q 'pkexec|Command::new\("sudo"\)' "${REPO_DIR}/apps/desktop/src-tauri/src" \
   --glob '!permissions.rs' 2>/dev/null; then
   ok "mesa Tauri sin pkexec"
