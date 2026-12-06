@@ -7,7 +7,7 @@ set -euo pipefail
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/install-common.sh
 . "${SCRIPTS_DIR}/install-common.sh"
-resolve_install_paths "$SCRIPTS_DIR"
+resolve_install_paths "$SCRIPTS_DIR" || exit $?
 
 BIN_DST="${HOME}/.local/bin"
 
@@ -116,14 +116,16 @@ install_root_files() {
   else
     echo "==> ilutex: candado incompleto; sin él el CLI no escribe" >&2
   fi
-  # Instalar ≠ autorizar: no añadimos usuarios al grupo automáticamente.
-  if in_ilutex_group; then
-    echo "==> ilutex: ${USER} ya está en el grupo ilutex"
-  else
-    echo "==> ilutex: autorización de escritura pendiente"
-    echo "    Instalar no te mete en el grupo. Para poder escribir:"
-    echo "      sudo usermod -aG ilutex ${USER}"
-    echo "    Luego cierra sesión y vuelve a entrar (o: newgrp ilutex)."
+  # Sesión viva: autorización de grupo. Offline no depende de USER.
+  if [ -z "$stage_root" ]; then
+    if in_ilutex_group; then
+      echo "==> ilutex: ${USER:-usuario} ya está en el grupo ilutex"
+    else
+      echo "==> ilutex: autorización de escritura pendiente"
+      echo "    Instalar no te mete en el grupo. Para poder escribir:"
+      echo "      sudo usermod -aG ilutex ${USER:-\$USER}"
+      echo "    Luego cierra sesión y vuelve a entrar (o: newgrp ilutex)."
+    fi
   fi
 }
 
