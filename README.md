@@ -43,8 +43,9 @@ La mesa de luz vive también en la **bandeja del sistema**
    `SHA256SUMS`, verifica checksums y, si `gh` está autenticado, attestation).
 3. **npm (solo CLI):** `npm install -g ilutex` instala el binario
    precompilado (Linux x86_64/arm64) y, si el postinstalador lo permite, la
-   regla udev y unidades de usuario. **No** incluye la mesa de luz ni
-   sus recursos. Omite udev con `ILUTEX_SKIP_UDEV=1`.
+   regla udev, el candado de escritura y unidades de usuario. **No** incluye
+   la mesa de luz ni sus recursos. Omite udev con `ILUTEX_SKIP_UDEV=1`; omite
+   el candado con `ILUTEX_SKIP_WRITER_LOCK=1` (son independientes).
 4. **Arch (AUR):** el empaquetado existe en el árbol del repo; la publicación
    AUR y los checksums **no están verificados** en esta revisión. No uses
    `yay -S ilutex` como canal acreditado hasta que la matriz lo marque
