@@ -40,17 +40,21 @@ fi
 if grep -qE '^[[:space:]]*pkgver = 4\.0\.0$' "$srcinfo" \
   && grep -q 'depends = webkit2gtk-4.1' "$srcinfo" \
   && grep -q 'depends = gtk3' "$srcinfo" \
-  && grep -q 'sha256sums = SKIP' "$srcinfo"; then
-  pass ".SRCINFO 4.0.0 con WebKitGTK/GTK3 (checksum pendiente de tag)"
+  && grep -qE '^[[:space:]]*sha256sums = [a-f0-9]{64}$' "$srcinfo" \
+  && grep -qE "^sha256sums=\\('[a-f0-9]{64}'\\)\$" "$aur"; then
+  pass ".SRCINFO/.PKGBUILD 4.0.0 con WebKitGTK/GTK3 y sha256 del tag"
 else
   bad ".SRCINFO desalineado"
 fi
 
-if grep -q 'Checksum del tarball del tag: pendiente' "$aur" \
-  && grep -q 'Checksum del tarball del tag: pendiente' "$oma"; then
-  pass "constancia de checksum pendiente hasta el tag"
+# Omarchy puede seguir en SKIP + nota hasta su propio canal; AUR ya no.
+if ! grep -q "sha256sums=('SKIP')" "$aur" \
+  && ! grep -qi 'checksum.*pendiente' "$aur" \
+  && grep -q 'Checksum del tarball del tag: pendiente' "$oma" \
+  && grep -q "sha256sums=('SKIP')" "$oma"; then
+  pass "AUR con checksum real; Omarchy aún SKIP pendiente"
 else
-  bad "falta nota de checksum pendiente"
+  bad "estado de checksum AUR/Omarchy inconsistente"
 fi
 
 if ! grep -q 'usr/share/ilutex/gui/' "$manifest" \
