@@ -1,4 +1,5 @@
-//! Misma política que la mesa: animaciones solo vía binario `ilutex`.
+//! Lanzamiento del binario `ilutex` para acciones puntuales (restore/off).
+//! La animación usa `ilutex-animctl` (spawn no bloqueante).
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -31,18 +32,20 @@ fn run_ilutex(args: &[&str]) -> Result<(), String> {
     })
 }
 
-pub fn animation_mode(mode: &str) -> Result<(), String> {
-    run_ilutex(&["animation", mode])
-}
-
-pub fn stop() -> Result<(), String> {
-    run_ilutex(&["stop"])
-}
-
 pub fn restore() -> Result<(), String> {
     run_ilutex(&["restore"])
 }
 
 pub fn off() -> Result<(), String> {
     run_ilutex(&["off"])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn known_basenames_incluyen_ilutex() {
+        assert!(KNOWN_ANIM_BASENAMES.contains(&"ilutex"));
+    }
 }

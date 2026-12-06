@@ -485,6 +485,24 @@ pub fn should_restore_on_login() -> io::Result<bool> {
     Ok(st.restore_policy != "never")
 }
 
+/// Lee la política de restauración persistida (`user` | `never`).
+pub fn restore_policy() -> io::Result<String> {
+    Ok(load_persisted()?.restore_policy)
+}
+
+/// Actualiza solo `restore_policy` bajo el candado de estado.
+pub fn set_restore_policy(policy: &str) -> io::Result<()> {
+    let normalized = match policy.trim() {
+        "never" => "never",
+        _ => "user",
+    };
+    with_state_txn(|| {
+        let mut st = load_persisted()?;
+        st.restore_policy = normalized.into();
+        save_persisted(&st)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
