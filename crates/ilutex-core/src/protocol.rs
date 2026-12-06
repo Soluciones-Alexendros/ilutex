@@ -358,16 +358,10 @@ mod device_signature_tests {
         assert_eq!(device_signature(), DEVICE_SIGNATURE.to_vec());
 
         env.set(ENV_HID_SIGNATURE, "05590901a101");
-        assert_eq!(
-            device_signature(),
-            vec![0x05, 0x59, 0x09, 0x01, 0xA1, 0x01]
-        );
+        assert_eq!(device_signature(), vec![0x05, 0x59, 0x09, 0x01, 0xA1, 0x01]);
 
         env.set(ENV_HID_SIGNATURE, "0x05590901a101");
-        assert_eq!(
-            device_signature(),
-            vec![0x05, 0x59, 0x09, 0x01, 0xA1, 0x01]
-        );
+        assert_eq!(device_signature(), vec![0x05, 0x59, 0x09, 0x01, 0xA1, 0x01]);
 
         // Inválidos (impar, no hex, vacía) → fallback del helper.
         env.set(ENV_HID_SIGNATURE, "abc");

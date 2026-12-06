@@ -69,6 +69,13 @@ impl DeviceProfile {
     /// VID/PID inválidos caen al valor por defecto. Si la firma de entorno
     /// está definida, debe ser hex ASCII no vacío; si no, error antes del barrido.
     pub fn from_env() -> io::Result<Self> {
+        // Sin overrides: perfil acreditado por defecto (mantiene `supported` vivo fuera de tests).
+        if std::env::var_os(ENV_VID).is_none()
+            && std::env::var_os(ENV_PID).is_none()
+            && std::env::var_os(ENV_HID_SIGNATURE).is_none()
+        {
+            return Ok(Self::supported());
+        }
         let vid = supported_vid();
         let pid = supported_pid();
         let signature = match std::env::var(ENV_HID_SIGNATURE) {
@@ -313,10 +320,7 @@ fn find_in(sys_hidraw: &Path) -> io::Result<PathBuf> {
 fn find_in_with_profile(sys_hidraw: &Path, profile: &DeviceProfile) -> io::Result<PathBuf> {
     // Firma vacía: no barrer (evita `windows(0)` y coincidencias espurias).
     if profile.signature.is_empty() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "firma vacía",
-        ));
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "firma vacía"));
     }
     let mut found: Vec<PathBuf> = Vec::new();
     // Sin el directorio (p. ej. contenedores sin sysfs HID) → mismo NotFound
@@ -695,7 +699,10 @@ mod tests {
 
     #[test]
     fn perfil_rechaza_firma_vacia_y_entradas_invalidas() {
-        assert_eq!(DeviceProfile::validated(1, 2, vec![]).unwrap_err(), "firma vacía");
+        assert_eq!(
+            DeviceProfile::validated(1, 2, vec![]).unwrap_err(),
+            "firma vacía"
+        );
         assert!(DeviceProfile::validated(1, 2, vec![0x05]).is_ok());
 
         let sys = fixture_sys_hidraw("invalid-profile");
@@ -735,7 +742,10 @@ mod tests {
         env.remove(ENV_HID_SIGNATURE);
         env.remove(ENV_VID);
         env.remove(ENV_PID);
-        assert_eq!(DeviceProfile::from_env().unwrap(), DeviceProfile::supported());
+        assert_eq!(
+            DeviceProfile::from_env().unwrap(),
+            DeviceProfile::supported()
+        );
         let _ = fs::remove_dir_all(&sys);
     }
 
