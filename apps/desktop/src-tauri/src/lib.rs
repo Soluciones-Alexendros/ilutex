@@ -5,7 +5,6 @@ mod cli_spawn;
 mod permissions;
 mod prefs;
 
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use ilutex::api::{self, Rgb};
@@ -106,51 +105,6 @@ impl Backend for MockBackend {
     }
 
     fn set_color(&self, rgb: Rgb) -> Result<(), String> {
-        let hex = format!("{:02x}{:02x}{:02x}", rgb.0, rgb.1, rgb.2);
-        let mut guard = lock_mock(&self.inner)?;
-        guard.base_hex = hex;
-        guard.power = "on".into();
-        guard.mode = "fijar".into();
-        Ok(())
-    }
-
-    fn status(&self) -> Result<StatusDto, String> {
-        Ok(lock_mock(&self.inner)?.clone())
-    }
-}
-
-/// Backend de prueba: cuenta escrituras (set_color) sin tocar hardware.
-struct CountingBackend {
-    writes: AtomicUsize,
-    inner: Mutex<StatusDto>,
-}
-
-impl CountingBackend {
-    fn new(power: &str, mode: &str) -> Self {
-        Self {
-            writes: AtomicUsize::new(0),
-            inner: Mutex::new(StatusDto {
-                base_hex: "ff0000".into(),
-                brightness: 50,
-                power: power.into(),
-                mode: mode.into(),
-                backend: "counting".into(),
-            }),
-        }
-    }
-
-    fn write_count(&self) -> usize {
-        self.writes.load(Ordering::SeqCst)
-    }
-}
-
-impl Backend for CountingBackend {
-    fn name(&self) -> &'static str {
-        "counting"
-    }
-
-    fn set_color(&self, rgb: Rgb) -> Result<(), String> {
-        self.writes.fetch_add(1, Ordering::SeqCst);
         let hex = format!("{:02x}{:02x}{:02x}", rgb.0, rgb.1, rgb.2);
         let mut guard = lock_mock(&self.inner)?;
         guard.base_hex = hex;
@@ -309,6 +263,52 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// Backend de prueba: cuenta escrituras (set_color) sin tocar hardware.
+    struct CountingBackend {
+        writes: AtomicUsize,
+        inner: Mutex<StatusDto>,
+    }
+
+    impl CountingBackend {
+        fn new(power: &str, mode: &str) -> Self {
+            Self {
+                writes: AtomicUsize::new(0),
+                inner: Mutex::new(StatusDto {
+                    base_hex: "ff0000".into(),
+                    brightness: 50,
+                    power: power.into(),
+                    mode: mode.into(),
+                    backend: "counting".into(),
+                }),
+            }
+        }
+
+        fn write_count(&self) -> usize {
+            self.writes.load(Ordering::SeqCst)
+        }
+    }
+
+    impl Backend for CountingBackend {
+        fn name(&self) -> &'static str {
+            "counting"
+        }
+
+        fn set_color(&self, rgb: Rgb) -> Result<(), String> {
+            self.writes.fetch_add(1, Ordering::SeqCst);
+            let hex = format!("{:02x}{:02x}{:02x}", rgb.0, rgb.1, rgb.2);
+            let mut guard = lock_mock(&self.inner)?;
+            guard.base_hex = hex;
+            guard.power = "on".into();
+            guard.mode = "fijar".into();
+            Ok(())
+        }
+
+        fn status(&self) -> Result<StatusDto, String> {
+            Ok(lock_mock(&self.inner)?.clone())
+        }
+    }
 
     #[test]
     fn mock_backend_set_y_status() {
