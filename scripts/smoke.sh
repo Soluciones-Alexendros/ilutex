@@ -316,5 +316,12 @@ else
   bad "install.sh con sudo falso"
 fi
 
+# Versionado: sync + PR sin etiquetar (árbol temporal, gh falso).
+if bash "${REPO_DIR}/scripts/test-version-bump.sh"; then
+  ok "version bump (sync + PR sin tag)"
+else
+  bad "version bump"
+fi
+
 if [ "$fail" -ne 0 ]; then say "SMOKE: fallos detectados"; exit 1; fi
 say "SMOKE: todo bien"

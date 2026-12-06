@@ -41,8 +41,14 @@ jobs:
           }
           check cargo crates/ilutex-cli/Cargo.toml \
             "$(grep -m1 '^version' crates/ilutex-cli/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
+          check tauri apps/desktop/src-tauri/tauri.conf.json \
+            "$(grep -m1 '"version"' apps/desktop/src-tauri/tauri.conf.json | sed -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/')"
+          check npm npm/package.json \
+            "$(grep -m1 '"version"' npm/package.json | sed -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/')"
           check pkbuild packaging/aur/PKGBUILD \
             "$(grep -m1 '^pkgver=' packaging/aur/PKGBUILD | sed -E 's/pkgver=//')"
+          check omarchy packaging/omarchy-pkgs/ilutex/PKGBUILD \
+            "$(grep -m1 '^pkgver=' packaging/omarchy-pkgs/ilutex/PKGBUILD | sed -E 's/pkgver=//')"
           [ "$fail" = 0 ] || { echo "El tag v$TAG no coincide con alguna fuente de versión"; exit 1; }
       - name: Verificar paridad Cargo npm tag CHANGELOG
         run: bash scripts/check-version.sh

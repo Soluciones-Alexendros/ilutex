@@ -8,6 +8,10 @@
 
 ## Tag
 
+El workflow `version.yml` puede abrir un PR que alinea crates, `tauri.conf.json`,
+npm y `pkgver`; **no crea el tag**. Sin `RELEASE_PAT` el job dice
+«publicación omitida». El operador etiqueta tras el merge:
+
 ```bash
 git tag vX.Y.Z
 git push origin vX.Y.Z
@@ -24,7 +28,7 @@ builds bit a bit). Permisos del workflow: `contents: write`,
 
 Tras un tag (o en un dry-run de CI):
 
-1. Versiones alineadas: tag = `crates/ilutex-cli` = `npm/package.json` = `pkgver` AUR (`scripts/check-version.sh`).
+1. Versiones alineadas: tag = `crates/ilutex-cli` = `tauri.conf.json` = `npm/package.json` = `pkgver` AUR/omarchy (`scripts/check-version.sh`).
 2. Builds con lockfile: `pnpm install --frozen-lockfile`, `cargo build --locked`.
 3. Sumas y firma: `SHA256SUMS` + `SHA256SUMS.asc` + cosign keyless + attestation.
 4. Instalación limpia → actualización → desinstalación → vuelta a la versión anterior: el estado de usuario en XDG se conserva; no quedan udev/sysusers/tmpfiles/autostart huérfanos.
