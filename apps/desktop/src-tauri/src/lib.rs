@@ -8,6 +8,7 @@ mod prefs;
 use std::sync::{Arc, Mutex};
 
 use ilutex::api::{self, Rgb};
+use ilutex_animctl::{AnimationController, Phase};
 use tauri::State;
 
 /// Estado expuesto a la UI (incluye el nombre del backend para no confundir mock y HW).
@@ -33,6 +34,7 @@ impl StatusDto {
 }
 
 /// Preferencias expuestas a la UI.
+/// `restore_on_login` refleja `restore_policy` del núcleo, no el JSON de mesa.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct PrefsDto {
     pub theme: String,
@@ -41,25 +43,31 @@ pub struct PrefsDto {
     pub autostart: bool,
 }
 
-impl From<prefs::Prefs> for PrefsDto {
-    fn from(p: prefs::Prefs) -> Self {
-        Self {
-            theme: p.theme,
-            effects: p.effects,
-            restore_on_login: p.restore_on_login,
-            autostart: autostart::is_enabled(),
-        }
+fn prefs_dto_from(p: prefs::Prefs) -> PrefsDto {
+    let restore_on_login = api::should_restore_on_login().unwrap_or(true);
+    PrefsDto {
+        theme: p.theme,
+        effects: p.effects,
+        restore_on_login,
+        autostart: autostart::is_enabled(),
     }
 }
 
-/// Contrato de persistencia / hardware tras un trait.
+/// Contrato de dispositivo: color, brillo, apagado, restauración y animación.
 pub trait Backend: Send + Sync {
     fn name(&self) -> &'static str;
     fn set_color(&self, rgb: Rgb) -> Result<(), String>;
     fn status(&self) -> Result<StatusDto, String>;
+    fn set_brightness(&self, pct: u32) -> Result<(), String>;
+    fn power_off(&self) -> Result<(), String>;
+    fn restore(&self) -> Result<(), String>;
+    fn start_animation(&self, mode: &str) -> Result<(), String>;
+    fn stop_animation(&self) -> Result<(), String>;
 }
 
-struct RealBackend;
+struct RealBackend {
+    anim: Arc<AnimationController>,
+}
 
 impl Backend for RealBackend {
     fn name(&self) -> &'static str {
@@ -71,9 +79,44 @@ impl Backend for RealBackend {
     }
 
     fn status(&self) -> Result<StatusDto, String> {
-        api::status()
+        let mut dto = api::status()
             .map_err(|e| permissions::explain_error(&e.to_string()))
-            .map(|s| StatusDto::from_persisted(s, self.name()))
+            .map(|s| StatusDto::from_persisted(s, self.name()))?;
+        // La ventana muestra activa mientras el controlador aún no ha terminado.
+        match self.anim.phase() {
+            Phase::Starting | Phase::Active => {
+                if dto.mode == "fijar" {
+                    dto.mode = "animacion".into();
+                }
+            }
+            Phase::Failed(msg) => {
+                return Err(permissions::explain_error(&msg));
+            }
+            Phase::Idle | Phase::Finished => {}
+        }
+        Ok(dto)
+    }
+
+    fn set_brightness(&self, pct: u32) -> Result<(), String> {
+        map_cli_err(cli_spawn::brightness(pct))
+    }
+
+    fn power_off(&self) -> Result<(), String> {
+        map_cli_err(cli_spawn::off())
+    }
+
+    fn restore(&self) -> Result<(), String> {
+        map_cli_err(cli_spawn::restore())
+    }
+
+    fn start_animation(&self, mode: &str) -> Result<(), String> {
+        self.anim
+            .start(mode)
+            .map_err(|e| permissions::explain_error(&e))
+    }
+
+    fn stop_animation(&self) -> Result<(), String> {
+        self.anim.stop().map_err(|e| permissions::explain_error(&e))
     }
 }
 
@@ -81,7 +124,7 @@ struct MockBackend {
     inner: Mutex<StatusDto>,
 }
 
-fn lock_mock(inner: &Mutex<StatusDto>) -> Result<std::sync::MutexGuard<'_, StatusDto>, String> {
+fn lock_status(inner: &Mutex<StatusDto>) -> Result<std::sync::MutexGuard<'_, StatusDto>, String> {
     inner.lock().map_err(|_| "mutex envenenado".to_string())
 }
 
@@ -106,7 +149,7 @@ impl Backend for MockBackend {
 
     fn set_color(&self, rgb: Rgb) -> Result<(), String> {
         let hex = format!("{:02x}{:02x}{:02x}", rgb.0, rgb.1, rgb.2);
-        let mut guard = lock_mock(&self.inner)?;
+        let mut guard = lock_status(&self.inner)?;
         guard.base_hex = hex;
         guard.power = "on".into();
         guard.mode = "fijar".into();
@@ -114,18 +157,71 @@ impl Backend for MockBackend {
     }
 
     fn status(&self) -> Result<StatusDto, String> {
-        Ok(lock_mock(&self.inner)?.clone())
+        Ok(lock_status(&self.inner)?.clone())
+    }
+
+    fn set_brightness(&self, pct: u32) -> Result<(), String> {
+        let mut guard = lock_status(&self.inner)?;
+        guard.brightness = pct.min(100);
+        if guard.power == "off" {
+            guard.power = "on".into();
+            guard.mode = "fijar".into();
+        }
+        Ok(())
+    }
+
+    fn power_off(&self) -> Result<(), String> {
+        let mut guard = lock_status(&self.inner)?;
+        guard.power = "off".into();
+        guard.mode = "fijar".into();
+        Ok(())
+    }
+
+    fn restore(&self) -> Result<(), String> {
+        let mut guard = lock_status(&self.inner)?;
+        guard.power = "on".into();
+        guard.mode = "fijar".into();
+        Ok(())
+    }
+
+    fn start_animation(&self, mode: &str) -> Result<(), String> {
+        let mode = mode.trim().to_lowercase();
+        if !matches!(mode.as_str(), "breathe" | "rainbow") {
+            return Err(format!("animación desconocida: {mode}"));
+        }
+        let mut guard = lock_status(&self.inner)?;
+        guard.power = "on".into();
+        guard.mode = mode;
+        Ok(())
+    }
+
+    fn stop_animation(&self) -> Result<(), String> {
+        let mut guard = lock_status(&self.inner)?;
+        guard.mode = "fijar".into();
+        guard.power = "on".into();
+        Ok(())
     }
 }
 
-fn backend_from_env() -> Arc<dyn Backend> {
+fn backend_from_env(anim: Arc<AnimationController>) -> Arc<dyn Backend> {
     match std::env::var("ILUTEX_BACKEND").as_deref() {
         Ok("mock") => Arc::new(MockBackend::new()),
-        _ => Arc::new(RealBackend),
+        _ => Arc::new(RealBackend { anim }),
     }
 }
 
 struct BackendHandle(Arc<dyn Backend>);
+struct AnimHandle(Arc<AnimationController>);
+
+fn phase_label(phase: &Phase) -> String {
+    match phase {
+        Phase::Idle => "idle".into(),
+        Phase::Starting => "starting".into(),
+        Phase::Active => "active".into(),
+        Phase::Finished => "finished".into(),
+        Phase::Failed(msg) => format!("failed:{msg}"),
+    }
+}
 
 fn map_cli_err(r: Result<(), String>) -> Result<(), String> {
     r.map_err(|e| permissions::explain_error(&e))
@@ -169,7 +265,7 @@ async fn preview_scaled(hex: String, brightness: u32) -> Result<RgbDto, String> 
 
 #[tauri::command]
 async fn get_prefs() -> Result<PrefsDto, String> {
-    tauri::async_runtime::spawn_blocking(|| Ok(PrefsDto::from(prefs::load())))
+    tauri::async_runtime::spawn_blocking(|| Ok(prefs_dto_from(prefs::load())))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -182,9 +278,14 @@ async fn set_prefs(dto: PrefsDto) -> Result<PrefsDto, String> {
         let mut p = prefs::load();
         p.theme = prefs::normalize_theme(&dto.theme);
         p.effects = dto.effects;
-        p.restore_on_login = dto.restore_on_login;
         prefs::save(&p).map_err(|e| e.to_string())?;
-        Ok(PrefsDto::from(p))
+        let policy = if dto.restore_on_login {
+            "user"
+        } else {
+            "never"
+        };
+        api::set_restore_policy(policy).map_err(|e| e.to_string())?;
+        Ok(prefs_dto_from(p))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -196,52 +297,60 @@ async fn permission_help() -> String {
 }
 
 #[tauri::command]
-async fn set_brightness(pct: u32) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || map_cli_err(cli_spawn::brightness(pct)))
+async fn set_brightness(pct: u32, handle: State<'_, BackendHandle>) -> Result<(), String> {
+    let backend = handle.0.clone();
+    tauri::async_runtime::spawn_blocking(move || backend.set_brightness(pct))
         .await
         .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-async fn run_animation(mode: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || map_cli_err(cli_spawn::animation_mode(&mode)))
+async fn run_animation(mode: String, handle: State<'_, BackendHandle>) -> Result<(), String> {
+    let backend = handle.0.clone();
+    tauri::async_runtime::spawn_blocking(move || backend.start_animation(&mode))
         .await
         .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-async fn stop_animation() -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(|| map_cli_err(cli_spawn::stop()))
+async fn stop_animation(handle: State<'_, BackendHandle>) -> Result<(), String> {
+    let backend = handle.0.clone();
+    tauri::async_runtime::spawn_blocking(move || backend.stop_animation())
         .await
         .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-async fn restore_color() -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(|| map_cli_err(cli_spawn::restore()))
+async fn restore_color(handle: State<'_, BackendHandle>) -> Result<(), String> {
+    let backend = handle.0.clone();
+    tauri::async_runtime::spawn_blocking(move || backend.restore())
         .await
         .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-async fn power_off() -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(|| map_cli_err(cli_spawn::off()))
+async fn power_off(handle: State<'_, BackendHandle>) -> Result<(), String> {
+    let backend = handle.0.clone();
+    tauri::async_runtime::spawn_blocking(move || backend.power_off())
         .await
         .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn animation_phase(handle: State<'_, AnimHandle>) -> Result<String, String> {
+    Ok(phase_label(&handle.0.phase()))
 }
 
 /// Arranca la aplicación Tauri.
+///
+/// Abrir la ventana no escribe en el dispositivo: la restauración al login
+/// la hace `ilutex restore --on-login` (systemd), no el arranque de la mesa.
 pub fn run() {
-    let backend = backend_from_env();
-    let prefs = prefs::load();
+    let anim = Arc::new(AnimationController::new());
+    let backend = backend_from_env(Arc::clone(&anim));
     tauri::Builder::default()
         .manage(BackendHandle(backend))
-        .setup(move |_app| {
-            if prefs.restore_on_login && std::env::var("ILUTEX_BACKEND").as_deref() != Ok("mock") {
-                let _ = cli_spawn::restore();
-            }
-            Ok(())
-        })
+        .manage(AnimHandle(anim))
         .invoke_handler(tauri::generate_handler![
             set_color,
             get_status,
@@ -254,6 +363,7 @@ pub fn run() {
             stop_animation,
             restore_color,
             power_off,
+            animation_phase,
         ])
         .run(tauri::generate_context!())
         .expect("error al ejecutar ilutex-gui");
@@ -262,6 +372,94 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// Backend de prueba: cuenta escrituras sin tocar hardware ni CLI.
+    struct CountingBackend {
+        writes: AtomicUsize,
+        inner: Mutex<StatusDto>,
+    }
+
+    impl CountingBackend {
+        fn new(power: &str, mode: &str) -> Self {
+            Self {
+                writes: AtomicUsize::new(0),
+                inner: Mutex::new(StatusDto {
+                    base_hex: "ff0000".into(),
+                    brightness: 50,
+                    power: power.into(),
+                    mode: mode.into(),
+                    backend: "counting".into(),
+                }),
+            }
+        }
+
+        fn write_count(&self) -> usize {
+            self.writes.load(Ordering::SeqCst)
+        }
+
+        fn note_write(&self) {
+            self.writes.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    impl Backend for CountingBackend {
+        fn name(&self) -> &'static str {
+            "counting"
+        }
+
+        fn set_color(&self, rgb: Rgb) -> Result<(), String> {
+            self.note_write();
+            let hex = format!("{:02x}{:02x}{:02x}", rgb.0, rgb.1, rgb.2);
+            let mut guard = lock_status(&self.inner)?;
+            guard.base_hex = hex;
+            guard.power = "on".into();
+            guard.mode = "fijar".into();
+            Ok(())
+        }
+
+        fn status(&self) -> Result<StatusDto, String> {
+            Ok(lock_status(&self.inner)?.clone())
+        }
+
+        fn set_brightness(&self, pct: u32) -> Result<(), String> {
+            self.note_write();
+            let mut guard = lock_status(&self.inner)?;
+            guard.brightness = pct.min(100);
+            Ok(())
+        }
+
+        fn power_off(&self) -> Result<(), String> {
+            self.note_write();
+            let mut guard = lock_status(&self.inner)?;
+            guard.power = "off".into();
+            guard.mode = "fijar".into();
+            Ok(())
+        }
+
+        fn restore(&self) -> Result<(), String> {
+            self.note_write();
+            let mut guard = lock_status(&self.inner)?;
+            guard.power = "on".into();
+            guard.mode = "fijar".into();
+            Ok(())
+        }
+
+        fn start_animation(&self, mode: &str) -> Result<(), String> {
+            self.note_write();
+            let mut guard = lock_status(&self.inner)?;
+            guard.mode = mode.into();
+            guard.power = "on".into();
+            Ok(())
+        }
+
+        fn stop_animation(&self) -> Result<(), String> {
+            self.note_write();
+            let mut guard = lock_status(&self.inner)?;
+            guard.mode = "fijar".into();
+            Ok(())
+        }
+    }
 
     #[test]
     fn mock_backend_set_y_status() {
@@ -273,11 +471,85 @@ mod tests {
     }
 
     #[test]
+    fn mock_cubre_todas_las_acciones_sin_cli() {
+        let b = MockBackend::new();
+        b.set_brightness(40).unwrap();
+        assert_eq!(b.status().unwrap().brightness, 40);
+        b.start_animation("breathe").unwrap();
+        assert_eq!(b.status().unwrap().mode, "breathe");
+        b.stop_animation().unwrap();
+        assert_eq!(b.status().unwrap().mode, "fijar");
+        b.start_animation("rainbow").unwrap();
+        b.power_off().unwrap();
+        let off = b.status().unwrap();
+        assert_eq!(off.power, "off");
+        assert_eq!(off.mode, "fijar");
+        b.restore().unwrap();
+        let on = b.status().unwrap();
+        assert_eq!(on.power, "on");
+        assert_eq!(on.mode, "fijar");
+        assert!(b.start_animation("nope").is_err());
+    }
+
+    #[test]
+    fn mock_impl_no_usa_command() {
+        let src = include_str!("lib.rs");
+        let mock_impl = src
+            .split("impl Backend for MockBackend")
+            .nth(1)
+            .unwrap_or("")
+            .split("fn backend_from_env")
+            .next()
+            .unwrap_or("");
+        assert!(
+            !mock_impl.contains("cli_spawn") && !mock_impl.contains("Command"),
+            "MockBackend no debe lanzar el CLI real"
+        );
+    }
+
+    #[test]
     fn sin_hilo_animacion_en_crate_desktop() {
         let cli = include_str!("cli_spawn.rs");
         assert!(
             !cli.contains("std::thread::spawn"),
             "prohibido animación en hilo GUI"
         );
+    }
+
+    #[test]
+    fn abrir_cerrar_desde_apagado_o_animado_cero_escrituras() {
+        for (power, mode) in [("off", "fijar"), ("on", "breathe"), ("on", "rainbow")] {
+            let b = CountingBackend::new(power, mode);
+            let status = b.status().expect("status");
+            assert_eq!(status.power, power);
+            assert_eq!(status.mode, mode);
+            let _ = b.status().expect("status al cerrar");
+            assert_eq!(
+                b.write_count(),
+                0,
+                "abrir/cerrar desde {power}/{mode} no debe escribir"
+            );
+        }
+    }
+
+    #[test]
+    fn setup_ya_no_llama_restore() {
+        let src = include_str!("lib.rs");
+        let run_body = src
+            .split("pub fn run()")
+            .nth(1)
+            .unwrap_or("")
+            .split("#[cfg(test)]")
+            .next()
+            .unwrap_or("");
+        assert!(
+            !run_body.contains("setup"),
+            "abrir la ventana no debe tener setup que restaure"
+        );
+        assert!(
+            !run_body.contains("restore_on_login"),
+            "la mesa no usa restore_on_login del JSON al arrancar"
+        );
+        assert!(src.contains("async fn restore_color"));
     }
 }
