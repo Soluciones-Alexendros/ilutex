@@ -16,6 +16,7 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
+ilutex-animctl = { path = "../ilutex-animctl", version = "4.0.0" }
 ksni = { version = "0.3.8", features = ["ayatana"] }
 tokio = { version = "1.54.1", features = ["macros"] }
 futures-util = { version = "0.3.34", default-features = false }

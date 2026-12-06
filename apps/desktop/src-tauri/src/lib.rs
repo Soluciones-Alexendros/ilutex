@@ -8,6 +8,7 @@ mod prefs;
 use std::sync::{Arc, Mutex};
 
 use ilutex::api::{self, Rgb};
+use ilutex_animctl::{AnimationController, Phase};
 use tauri::State;
 
 /// Estado expuesto a la UI (incluye el nombre del backend para no confundir mock y HW).
@@ -64,7 +65,9 @@ pub trait Backend: Send + Sync {
     fn stop_animation(&self) -> Result<(), String>;
 }
 
-struct RealBackend;
+struct RealBackend {
+    anim: Arc<AnimationController>,
+}
 
 impl Backend for RealBackend {
     fn name(&self) -> &'static str {
@@ -76,9 +79,22 @@ impl Backend for RealBackend {
     }
 
     fn status(&self) -> Result<StatusDto, String> {
-        api::status()
+        let mut dto = api::status()
             .map_err(|e| permissions::explain_error(&e.to_string()))
-            .map(|s| StatusDto::from_persisted(s, self.name()))
+            .map(|s| StatusDto::from_persisted(s, self.name()))?;
+        // La ventana muestra activa mientras el controlador aún no ha terminado.
+        match self.anim.phase() {
+            Phase::Starting | Phase::Active => {
+                if dto.mode == "fijar" {
+                    dto.mode = "animacion".into();
+                }
+            }
+            Phase::Failed(msg) => {
+                return Err(permissions::explain_error(&msg));
+            }
+            Phase::Idle | Phase::Finished => {}
+        }
+        Ok(dto)
     }
 
     fn set_brightness(&self, pct: u32) -> Result<(), String> {
@@ -94,11 +110,15 @@ impl Backend for RealBackend {
     }
 
     fn start_animation(&self, mode: &str) -> Result<(), String> {
-        map_cli_err(cli_spawn::animation_mode(mode))
+        self.anim
+            .start(mode)
+            .map_err(|e| permissions::explain_error(&e))
     }
 
     fn stop_animation(&self) -> Result<(), String> {
-        map_cli_err(cli_spawn::stop())
+        self.anim
+            .stop()
+            .map_err(|e| permissions::explain_error(&e))
     }
 }
 
@@ -185,14 +205,25 @@ impl Backend for MockBackend {
     }
 }
 
-fn backend_from_env() -> Arc<dyn Backend> {
+fn backend_from_env(anim: Arc<AnimationController>) -> Arc<dyn Backend> {
     match std::env::var("ILUTEX_BACKEND").as_deref() {
         Ok("mock") => Arc::new(MockBackend::new()),
-        _ => Arc::new(RealBackend),
+        _ => Arc::new(RealBackend { anim }),
     }
 }
 
 struct BackendHandle(Arc<dyn Backend>);
+struct AnimHandle(Arc<AnimationController>);
+
+fn phase_label(phase: &Phase) -> String {
+    match phase {
+        Phase::Idle => "idle".into(),
+        Phase::Starting => "starting".into(),
+        Phase::Active => "active".into(),
+        Phase::Finished => "finished".into(),
+        Phase::Failed(msg) => format!("failed:{msg}"),
+    }
+}
 
 fn map_cli_err(r: Result<(), String>) -> Result<(), String> {
     r.map_err(|e| permissions::explain_error(&e))
@@ -307,14 +338,21 @@ async fn power_off(handle: State<'_, BackendHandle>) -> Result<(), String> {
         .map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+async fn animation_phase(handle: State<'_, AnimHandle>) -> Result<String, String> {
+    Ok(phase_label(&handle.0.phase()))
+}
+
 /// Arranca la aplicación Tauri.
 ///
 /// Abrir la ventana no escribe en el dispositivo: la restauración al login
 /// la hace `ilutex restore --on-login` (systemd), no el arranque de la mesa.
 pub fn run() {
-    let backend = backend_from_env();
+    let anim = Arc::new(AnimationController::new());
+    let backend = backend_from_env(Arc::clone(&anim));
     tauri::Builder::default()
         .manage(BackendHandle(backend))
+        .manage(AnimHandle(anim))
         .invoke_handler(tauri::generate_handler![
             set_color,
             get_status,
@@ -327,6 +365,7 @@ pub fn run() {
             stop_animation,
             restore_color,
             power_off,
+            animation_phase,
         ])
         .run(tauri::generate_context!())
         .expect("error al ejecutar ilutex-gui");
