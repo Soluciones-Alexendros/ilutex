@@ -5,8 +5,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ilutex 4.0.0\n"
 "Report-Msgid-Bugs-To: https://github.com/Soluciones-Alexendros/ilutex/issues\n"
-"POT-Creation-Date: 2026-12-01 17:07+0100\n"
-"PO-Revision-Date: 2026-12-01 17:07+0100\n"
+"POT-Creation-Date: 2026-12-06 02:40+0100\n"
+"PO-Revision-Date: 2026-12-06 02:40+0100\n"
 "Last-Translator: Alexendros <operaciones@alexendros.dev>\n"
 "Language-Team: Spanish\n"
 "Language: es\n"
@@ -30,6 +30,10 @@ msgstr "Respirar"
 #: apps/desktop/src/i18n.ts (Brightness)
 msgid "Brightness"
 msgstr "Brillo"
+
+#: apps/desktop/src/i18n.ts (CloseHelp)
+msgid "Close"
+msgstr "Cerrar"
 
 #: apps/desktop/src/i18n.ts (Effects)
 msgid "Stage effects"
@@ -63,6 +67,10 @@ msgstr "Preferencias"
 msgid "Presets"
 msgstr "Predefinidos"
 
+#: apps/desktop/src/i18n.ts (QuitConfirm)
+msgid "There is a pending brightness change. Quit anyway?"
+msgstr "Hay un cambio de brillo pendiente. ¿Salir de todos modos?"
+
 #: apps/desktop/src/i18n.ts (Rainbow)
 msgid "Rainbow"
 msgstr "Arcoíris"
@@ -74,6 +82,58 @@ msgstr "Restaurar"
 #: apps/desktop/src/i18n.ts (RestoreOnLogin)
 msgid "Restore color on login"
 msgstr "Restaurar color al iniciar sesión"
+
+#: apps/desktop/src/i18n.ts (ShortcutBright)
+msgid "+ / −"
+msgstr "+ / −"
+
+#: apps/desktop/src/i18n.ts (ShortcutBrightAction)
+msgid "Raise or lower brightness"
+msgstr "Subir o bajar el brillo"
+
+#: apps/desktop/src/i18n.ts (ShortcutFix)
+msgid "Enter / Space"
+msgstr "Enter / Espacio"
+
+#: apps/desktop/src/i18n.ts (ShortcutFixAction)
+msgid "Fix continuous light with the current color"
+msgstr "Fijar luz continua con el color actual"
+
+#: apps/desktop/src/i18n.ts (ShortcutHelp)
+msgid "? / Shift+/"
+msgstr "? / Shift+/"
+
+#: apps/desktop/src/i18n.ts (ShortcutHelpAction)
+msgid "Show this shortcuts table"
+msgstr "Tabla de atajos en pantalla"
+
+#: apps/desktop/src/i18n.ts (ShortcutNav)
+msgid "Arrow keys"
+msgstr "Flechas"
+
+#: apps/desktop/src/i18n.ts (ShortcutNavAction)
+msgid "Move across presets"
+msgstr "Recorrer los predefinidos"
+
+#: apps/desktop/src/i18n.ts (ShortcutPreset)
+msgid "Ctrl+1…9"
+msgstr "Ctrl+1…9"
+
+#: apps/desktop/src/i18n.ts (ShortcutPresetAction)
+msgid "Choose preset by position"
+msgstr "Elegir predefinido por posición"
+
+#: apps/desktop/src/i18n.ts (ShortcutQuit)
+msgid "Q"
+msgstr "Q"
+
+#: apps/desktop/src/i18n.ts (ShortcutQuitAction)
+msgid "Quit (asks if a change is pending)"
+msgstr "Salir (pregunta si hay un cambio pendiente)"
+
+#: apps/desktop/src/i18n.ts (Shortcuts)
+msgid "Keyboard shortcuts"
+msgstr "Atajos de teclado"
 
 #: apps/desktop/src/i18n.ts (Theme)
 msgid "Theme"
