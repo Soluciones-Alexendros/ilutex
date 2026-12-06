@@ -92,6 +92,8 @@ po/                   gettext (mesa; ADR 14)
 - Ante checks o workflows de CI duplicados, consolida o elimina la redundancia en lugar de dejar pipelines equivalentes en paralelo.
 - Ramas nuevas desde `main` para PRs de agente local usan el prefijo `cursor-alexendros/` (además del `cursor/…` de Cloud).
 - El tag/push de una versión solo se hace con autorización explícita del operador para esa versión.
+- Ante «Continua» o cadenas en paralelo, inventariar worktrees, PRs y `main` antes de relanzar; no duplicar PRs abiertas — continuar esas ramas.
+- Las suscripciones `subscribe_github_ci` / `subscribe_github_pr` las crea el agente padre; desde un subagente fallan.
 
 ## Learned Workspace Facts
 
@@ -99,3 +101,4 @@ po/                   gettext (mesa; ADR 14)
 - El job `quality` incluye gitleaks (binario y action), `cargo-audit`, `cargo tarpaulin --fail-under 70` sobre `ilutex-core`, clippy del núcleo y de la bandeja, y el typecheck pnpm de la mesa. No hay `pip-audit` ni `unittest` de la GUI Python: `gui/` se retiró. WebKit, el `.deb` y la ventana mock viven en el job `desktop`.
 - `release.yml` firma artefactos con cosign keyless.
 - Canales de distribución a alinear en instalador y docs: AUR, Debian/`cargo-deb`, paquetes npm por plataforma y pkgs Omarchy.
+- Cadenas de PRs en paralelo usan worktrees aislados bajo `ilutex-worktrees/<slug>/` desde `origin/main`; el workspace abierto puede no ser `main`.
