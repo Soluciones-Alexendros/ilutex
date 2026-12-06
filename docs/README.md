@@ -4,7 +4,7 @@
 | ---- | -------- |
 | [architecture/protocol.md](./architecture/protocol.md) | Bytes del cable LampArray HID |
 | [architecture/decisions/DECISIONS.md](./architecture/decisions/DECISIONS.md) | ADR vivos (nombre, cero deps, HID, GUI, exclusión) |
-| [compatibility/matriz.md](./compatibility/matriz.md) | Distribuciones, Adw, Hyprland y estados de soporte |
+| [compatibility/matriz.md](./compatibility/matriz.md) | Distribuciones, glibc medido, Hyprland y estados de soporte |
 | [product/contrato.md](./product/contrato.md) | Brillo, apagado, restauración, JSON y clientes |
 | [guides/desarrollo.md](./guides/desarrollo.md) | Arranque local, `make` y PR |
 | [guides/latencia-hardware.md](./guides/latencia-hardware.md) | Línea base `ilutex set` en el AERO X16 |
