@@ -1,4 +1,5 @@
-//! Lanzamiento del binario `ilutex` — única vía para animaciones (ADR 3/13).
+//! Lanzamiento del binario `ilutex` para brillo/restore/off.
+//! Animación: `ilutex-animctl` (sin `Command::output()` en el callback).
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -9,7 +10,7 @@ fn ilutex_bin() -> PathBuf {
     std::env::var_os("ILUTEX_CLI_PATH")
         .map(PathBuf::from)
         .or_else(which_ilutex)
-        .unwrap_or_else(|| PathBuf::from("ilutex"))
+        .unwrap_or_else(|| PathBuf::from("ilutex")) // PATH / defecto
 }
 
 fn which_ilutex() -> Option<PathBuf> {
@@ -46,16 +47,6 @@ fn run_ilutex(args: &[&str]) -> Result<(), String> {
     } else {
         stderr.trim().to_string()
     })
-}
-
-/// `ilutex animation <mode>` sin hilo de animación en la GUI.
-pub fn animation_mode(mode: &str) -> Result<(), String> {
-    run_ilutex(&["animation", mode])
-}
-
-/// `ilutex stop`.
-pub fn stop() -> Result<(), String> {
-    run_ilutex(&["stop"])
 }
 
 /// `ilutex bright <pct>`.
