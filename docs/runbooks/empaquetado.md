@@ -29,10 +29,13 @@ builds bit a bit). Permisos del workflow: `contents: write`,
 Tras un tag (o en un dry-run de CI):
 
 1. Versiones alineadas: tag = `crates/ilutex-cli` = `tauri.conf.json` = `npm/package.json` = `pkgver` AUR/omarchy (`scripts/check-version.sh`).
-2. Builds con lockfile: `pnpm install --frozen-lockfile`, `cargo build --locked`.
-3. Sumas y firma: `SHA256SUMS` + `SHA256SUMS.asc` + cosign keyless + attestation.
-4. Instalación limpia → actualización → desinstalación → vuelta a la versión anterior: el estado de usuario en XDG se conserva; no quedan udev/sysusers/tmpfiles/autostart huérfanos.
-5. El `.deb`/tarball no embebe el servidor Vite de desarrollo (`custom-protocol`).
+2. Builds con lockfile: `pnpm install --frozen-lockfile`, `cargo build --locked`. npm publica solo el CLI (`cargo build -p ilutex --release --locked`).
+3. Release y desktop comparten la preparación WebKit/GTK antes de construir la mesa.
+4. Sumas y firma: `SHA256SUMS` + `SHA256SUMS.asc` + cosign keyless + attestation + SBOM CycloneDX (el ensayo no publica).
+5. Ensayo `.deb` en contenedor desechable: `scripts/test-deb-install.sh` (scripts, ejecutables, grupo, permisos, unidad de sesión). En CI desktop/release exige `PASS`; en smoke local un `not_run:` con motivo (p. ej. sin docker) no es PASS falso.
+6. Instalación limpia → actualización → desinstalación → vuelta a la versión anterior: el estado de usuario en XDG se conserva; no quedan udev/sysusers/tmpfiles/autostart huérfanos.
+7. El `.deb`/tarball no embebe el servidor Vite de desarrollo (`custom-protocol`).
+8. Checksum AUR (`sha256sums`) del tarball fuente del tag: recalcular con `updpkgsums` cuando exista el tag; hasta entonces `SKIP` no acredita el artefacto.
 
 **Antes del primer tag tras merge:** secret `ILUTEX_RELEASE_GPG_KEY` (clave
 privada **sin passphrase**; el runner no soporta PIN) **y** commit de

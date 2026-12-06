@@ -323,5 +323,19 @@ else
   bad "version bump"
 fi
 
+# Ensayo .deb en contenedor: PASS real o not_run con motivo (nunca PASS falso).
+deb_out="$(bash "${REPO_DIR}/scripts/test-deb-install.sh" 2>&1 || true)"
+case "$deb_out" in
+  PASS:*)
+    ok "ensayo .deb en contenedor"
+    ;;
+  not_run:*)
+    ok "ensayo .deb (${deb_out})"
+    ;;
+  *)
+    bad "ensayo .deb (${deb_out:-sin salida})"
+    ;;
+esac
+
 if [ "$fail" -ne 0 ]; then say "SMOKE: fallos detectados"; exit 1; fi
 say "SMOKE: todo bien"
