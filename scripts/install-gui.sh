@@ -36,6 +36,7 @@ desk_tmp="$(mktemp)"
 sed -e "s|^Exec=ilutex-gui\$|Exec=${BIN_DST}/ilutex-gui|" \
   "${ILUTEX_TREE}/packaging/desktop/ilutex.desktop" >"$desk_tmp"
 install_if_changed "$desk_tmp" "${DESK_DST}/ilutex.desktop" 644
+rm -f "$desk_tmp"
 
 mkdir -p "${SCHEMA_DST}"
 install -m644 "${ILUTEX_TREE}/packaging/glib/org.alexendros.ilutex.gschema.xml" \
@@ -44,13 +45,21 @@ if command -v glib-compile-schemas >/dev/null 2>&1; then
   glib-compile-schemas "${SCHEMA_DST}" || true
 fi
 
+# Unidades de usuario: ExecStart/ExecStopPost con el prefijo real (no /usr/bin).
 mkdir -p "${UNIT_DST}"
 for u in ilutex.service ilutex-animation@.service ilutex-tray.service; do
-  install_if_changed \
-    "${ILUTEX_TREE}/packaging/systemd/${u}" \
-    "${UNIT_DST}/${u}" \
-    644
+  unit_tmp="$(mktemp)"
+  sed -e "s|/usr/bin/ilutex|${BIN_DST}/ilutex|g" \
+    "${ILUTEX_TREE}/packaging/systemd/${u}" >"$unit_tmp"
+  install_if_changed "$unit_tmp" "${UNIT_DST}/${u}" 644
+  rm -f "$unit_tmp"
 done
+
+if command -v systemctl >/dev/null 2>&1; then
+  if systemctl --user daemon-reload >/dev/null 2>&1; then
+    echo "    systemd --user: daemon-reload"
+  fi
+fi
 
 # Aparta una barra Waybar propia: en Omarchy la barra es Quickshell y tener
 # las dos duplica la barra superior. Se mueve con respaldo (no se borra).

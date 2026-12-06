@@ -200,6 +200,57 @@ else
   bad "falta ilutex.desktop"
 fi
 
+# H02: unidades locales con el prefijo real (~/.local/bin), no /usr/bin ni otro prefijo.
+other_prefix="${work}/other-prefix/bin"
+mkdir -p "$other_prefix"
+printf '#!/bin/sh\necho other\n' >"${other_prefix}/ilutex"
+chmod +x "${other_prefix}/ilutex"
+unit_ok=1
+for u in ilutex.service ilutex-animation@.service ilutex-tray.service; do
+  unit_path="${fake_home}/.config/systemd/user/${u}"
+  if [ ! -f "$unit_path" ]; then
+    bad "falta unidad ${u}"
+    unit_ok=0
+    continue
+  fi
+  if grep -q "${fake_home}/.local/bin/ilutex" "$unit_path" \
+    && ! grep -q '/usr/bin/ilutex' "$unit_path" \
+    && ! grep -q "${other_prefix}/ilutex" "$unit_path"; then
+    :
+  else
+    bad "unidad ${u} no usa el prefijo local"
+    unit_ok=0
+  fi
+done
+if [ "$unit_ok" = 1 ]; then
+  pass "unidades locales con prefijo ~/.local/bin"
+fi
+
+# Segunda pasada de la fase de usuario: idempotente (sale 0, mtime estable en .desktop).
+desk_mtime_before="$(stat -c '%Y' "$desk_dst" 2>/dev/null || echo 0)"
+set +e
+HOME="$fake_home" \
+  XDG_CONFIG_HOME="${fake_home}/.config" \
+  XDG_DATA_HOME="${fake_home}/.local/share" \
+  XDG_STATE_HOME="${fake_home}/.local/state" \
+  PATH="${fake_bin}:${PATH}" \
+  ILUTEX_RELEASE_DIR="$tree" \
+  bash "${REPO_DIR}/scripts/install-gui.sh" >"${work}/gui2.out" 2>"${work}/gui2.err"
+gui2_rc=$?
+set -e
+desk_mtime_after="$(stat -c '%Y' "$desk_dst" 2>/dev/null || echo 0)"
+if [ "$gui2_rc" -eq 0 ]; then
+  pass "segunda pasada install-gui sale 0"
+else
+  bad "segunda pasada install-gui falló (${gui2_rc})"
+  cat "${work}/gui2.err" >&2 || true
+fi
+if [ "$desk_mtime_before" = "$desk_mtime_after" ]; then
+  pass "reinstalación no toca mtime del .desktop idéntico"
+else
+  bad "mtime del .desktop cambió en reinstalación idéntica"
+fi
+
 # Limpia stubs creados solo para este ensayo (no toca binarios reales previos).
 if [ -f "${work}/created-stubs" ]; then
   while IFS= read -r b; do

@@ -54,7 +54,7 @@ gh attestation verify ilutex-vX.Y.Z-linux-x86_64.tar.gz --repo Soluciones-Alexen
 | Falta `.mo` en el `.deb` | El workflow corre `msgfmt` antes de `cargo deb` para cada `po/*.po`. En local: `make i18n` (regenera el `.pot` y compila `gui/locale/<idioma>/LC_MESSAGES/ilutex.mo`). |
 | `.pot` desincronizado del código | `make check-i18n` compara `.pot` y `.po` (msgids, vacíos, duplicados). `make i18n` regenera con `xgettext` (`--keyword=_ --keyword=N_`). |
 | AUR sin `sha256sums` | `updpkgsums` y `makepkg --printsrcinfo` antes de publicar (ver `packaging/aur/README.md`). |
-| Unidades systemd en `~/.local` | `install.sh` reescribe `/usr/bin` → `%h/.local/bin`. El paquete debe quedar en `/usr/bin`. |
+| Unidades systemd en `~/.local` | `install-gui.sh` reescribe `ExecStart`/`ExecStopPost` con `~/.local/bin`. El paquete (`package()`) deja `/usr/bin`. |
 | `ilutex --version` viejo tras `install.sh` | Shim mise o `/usr/bin` delante de `~/.local/bin`. El instalador avisa (`AVISO: … sombrea …`). Quita el shim o alinea el paquete de sistema. |
 | Menú abre GUI rota | El `.desktop` de usuario usa `Exec` absoluto a `~/.local/bin/ilutex-gui`. El de sistema (`package()`) usa `/usr/bin/ilutex-gui`. |
 | Drift versión instalada vs repo | `make check-installed` compara `Cargo.toml` con el CLI que resuelve `PATH`, las copias de usuario y sistema, las unidades y los `.desktop` presentes. Si solo difiere `PATH`, usa `type -a ilutex` para localizar la instalación que tiene prioridad. |
