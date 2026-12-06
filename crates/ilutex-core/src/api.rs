@@ -61,6 +61,33 @@ pub fn status() -> io::Result<Status> {
     })
 }
 
+/// Política de restauración al login (`user` | `never`).
+///
+/// # Errors
+///
+/// Fallos de lectura del fichero de estado en XDG.
+pub fn restore_policy() -> io::Result<String> {
+    state::restore_policy()
+}
+
+/// Si el login debe reaplicar el color (`restore_policy != never`).
+///
+/// # Errors
+///
+/// Fallos de lectura del fichero de estado en XDG.
+pub fn should_restore_on_login() -> io::Result<bool> {
+    state::should_restore_on_login()
+}
+
+/// Escribe la política de restauración en el estado del núcleo.
+///
+/// # Errors
+///
+/// Fallos de lectura/escritura del fichero de estado en XDG.
+pub fn set_restore_policy(policy: &str) -> io::Result<()> {
+    state::set_restore_policy(policy)
+}
+
 /// Fija el color con el mismo contrato que `ilutex set`: detiene la animación,
 /// toma el candado y lee el brillo **dentro** de la sección HID→estado (H10).
 ///
@@ -154,6 +181,27 @@ mod tests {
         tmp
     }
 
+    fn prepare_writer_lock(lock_dir: &PathBuf) -> PathBuf {
+        let _ = fs::remove_dir_all(lock_dir);
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(lock_dir)
+            .unwrap();
+        let lock_path = lock_dir.join("writer.lock");
+        let file = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .mode(0o660)
+            .open(&lock_path)
+            .unwrap();
+        file.set_permissions(fs::Permissions::from_mode(0o660))
+            .unwrap();
+        lock_path
+    }
+
     #[test]
     fn parse_color_hex_y_rechazo() {
         assert_eq!(parse_color("aabbcc").unwrap(), (170, 187, 204));
@@ -174,25 +222,18 @@ mod tests {
         let _ = fs::remove_dir_all(&tmp);
     }
 
-    fn prepare_writer_lock(lock_dir: &PathBuf) -> PathBuf {
-        let _ = fs::remove_dir_all(lock_dir);
-        fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(lock_dir)
-            .unwrap();
-        let lock_path = lock_dir.join("writer.lock");
-        let file = fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .mode(0o660)
-            .open(&lock_path)
-            .unwrap();
-        file.set_permissions(fs::Permissions::from_mode(0o660))
-            .unwrap();
-        lock_path
+    #[test]
+    fn restore_policy_never_desactiva_login() {
+        let mut env = crate::EnvGuard::lock();
+        let tmp = tmp_dir_with_valid_state("restore-policy");
+        env.set("XDG_STATE_HOME", &tmp);
+        assert!(should_restore_on_login().unwrap());
+        set_restore_policy("never").unwrap();
+        assert_eq!(restore_policy().unwrap(), "never");
+        assert!(!should_restore_on_login().unwrap());
+        set_restore_policy("user").unwrap();
+        assert!(should_restore_on_login().unwrap());
+        let _ = fs::remove_dir_all(&tmp);
     }
 
     #[test]
