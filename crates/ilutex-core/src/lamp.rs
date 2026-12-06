@@ -240,10 +240,7 @@ impl HidTransport for HidRaw {
             #[cfg(test)]
             HidRawInner::Fake { log } => {
                 use std::io::Write;
-                let mut f = fs::OpenOptions::new()
-                    .create(true)
-                    .append(true)
-                    .open(log)?;
+                let mut f = fs::OpenOptions::new().create(true).append(true).open(log)?;
                 writeln!(f, "{}", encode_report_hex(report))?;
                 Ok(())
             }
