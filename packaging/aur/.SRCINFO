@@ -17,6 +17,6 @@ pkgbase = ilutex
 	replaces = kbd-rgb
 	replaces = keybackcon
 	source = ilutex-4.0.0.tar.gz::https://github.com/Soluciones-Alexendros/ilutex/archive/refs/tags/v4.0.0.tar.gz
-	sha256sums = SKIP
+	sha256sums = 5947b09437586a3c3492fca83709ceded10fa52b4645d3f4f7295d5c9a42b178
 
 pkgname = ilutex
