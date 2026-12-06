@@ -132,15 +132,22 @@ fn with_hid_write(op: impl FnOnce() -> io::Result<()>) -> io::Result<()> {
 mod tests {
     use super::*;
     use std::fs;
-    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
     use std::path::PathBuf;
+    use std::time::{Duration, Instant};
 
     fn tmp_dir_with_valid_state(label: &str) -> PathBuf {
         let tmp = PathBuf::from(format!("/tmp/ilutex-api-{label}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&tmp);
-        fs::create_dir_all(tmp.join("ilutex")).unwrap();
+        let state_dir = tmp.join("ilutex");
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&state_dir)
+            .unwrap();
+        fs::set_permissions(&state_dir, fs::Permissions::from_mode(0o700)).unwrap();
         fs::write(
-            tmp.join("ilutex/state"),
+            state_dir.join("state"),
             include_str!("../testdata/state/valid_v1.state"),
         )
         .unwrap();
@@ -167,13 +174,13 @@ mod tests {
         let _ = fs::remove_dir_all(&tmp);
     }
 
-    #[test]
-    fn set_color_recorre_fachada_hasta_fallo_de_dispositivo() {
-        let mut env = crate::EnvGuard::lock();
-        let state_tmp = tmp_dir_with_valid_state("set");
-        let lock_dir = PathBuf::from(format!("/tmp/ilutex-api-lock-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&lock_dir);
-        fs::create_dir_all(&lock_dir).unwrap();
+    fn prepare_writer_lock(lock_dir: &PathBuf) -> PathBuf {
+        let _ = fs::remove_dir_all(lock_dir);
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(lock_dir)
+            .unwrap();
         let lock_path = lock_dir.join("writer.lock");
         let file = fs::OpenOptions::new()
             .read(true)
@@ -185,9 +192,101 @@ mod tests {
             .unwrap();
         file.set_permissions(fs::Permissions::from_mode(0o660))
             .unwrap();
+        lock_path
+    }
+
+    #[test]
+    fn scaled_rgb_y_hsv_cubren_fachada() {
+        assert_eq!(scaled_rgb("ffffff", 50).unwrap(), (128, 128, 128));
+        assert!(scaled_rgb("zzzzzz", 10).is_err());
+        let (r, g, b) = hsv_to_rgb(0.0, 1.0, 1.0);
+        assert_eq!((r, g, b), (255, 0, 0));
+    }
+
+    #[test]
+    fn set_color_recorre_fachada_hasta_fallo_de_candado() {
+        let mut env = crate::EnvGuard::lock();
+        let state_tmp = tmp_dir_with_valid_state("set");
+        let lock_dir = PathBuf::from(format!("/tmp/ilutex-api-lock-{}", std::process::id()));
+        let lock_path = prepare_writer_lock(&lock_dir);
         env.set("XDG_STATE_HOME", &state_tmp);
         env.set("ILUTEX_WRITER_LOCK", &lock_path);
-        assert!(set_color((0, 255, 0)).is_err());
+        env.remove("ILUTEX_FAKE_HID");
+        // Candado ocupado: fallo determinista sin depender del HID real.
+        let _busy = crate::writer::WriterGuard::acquire().expect("ocupar candado");
+        let err = set_color((0, 255, 0)).expect_err("debe fallar con candado ocupado");
+        assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
+        let _ = fs::remove_dir_all(&state_tmp);
+        let _ = fs::remove_dir_all(&lock_dir);
+    }
+
+    /// H10 in-process: brillo leído bajo el candado con transporte falso y
+    /// barrera pre-lock (cobertura que el hijo no atribuye a tarpaulin).
+    #[test]
+    fn set_color_bajo_candado_con_fake_hid_y_barrera() {
+        let mut env = crate::EnvGuard::lock();
+        let state_tmp = tmp_dir_with_valid_state("set-ok-state");
+        let lock_dir = PathBuf::from(format!(
+            "/tmp/ilutex-api-set-ok-lock-{}",
+            std::process::id()
+        ));
+        let lock_path = prepare_writer_lock(&lock_dir);
+        let runtime = lock_dir.join("runtime");
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(runtime.join("ilutex"))
+            .unwrap();
+        let barrier = lock_dir.join("barrier");
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&barrier)
+            .unwrap();
+        let go = barrier.join("go");
+        let fake_hid = lock_dir.join("fake-hid.log");
+
+        env.set("XDG_STATE_HOME", &state_tmp);
+        env.set("XDG_RUNTIME_DIR", &runtime);
+        env.set("ILUTEX_WRITER_LOCK", &lock_path);
+        env.set("ILUTEX_FAKE_HID", &fake_hid);
+        env.set("ILUTEX_H10_PRE_LOCK", &go);
+
+        let barrier_watch = barrier.clone();
+        let go_signal = go.clone();
+        let helper = std::thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            loop {
+                let ready = fs::read_dir(&barrier_watch)
+                    .unwrap()
+                    .filter_map(Result::ok)
+                    .any(|e| e.file_name().to_string_lossy().starts_with("set-ready-"));
+                if ready {
+                    break;
+                }
+                assert!(
+                    Instant::now() < deadline,
+                    "timeout esperando set-ready in-process"
+                );
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            fs::write(&go_signal, b"go\n").unwrap();
+        });
+
+        set_color((0, 255, 0)).expect("set_color con FAKE_HID");
+        helper.join().expect("hilo barrera H10");
+
+        let after = status().unwrap();
+        assert_eq!(after.base_hex, "00ff00");
+        assert_eq!(after.brightness, 60);
+        assert_eq!(after.power, "on");
+        assert_eq!(after.mode, "fijar");
+        let log = fs::read_to_string(&fake_hid).unwrap_or_default();
+        assert!(
+            !log.is_empty(),
+            "el transporte falso debe registrar escrituras HID"
+        );
+
         let _ = fs::remove_dir_all(&state_tmp);
         let _ = fs::remove_dir_all(&lock_dir);
     }

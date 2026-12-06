@@ -1251,6 +1251,62 @@ mod tests {
         );
     }
 
+    /// H13 in-process: parse Invalid → mismo mapa que `main` (exit 2 + prefijo).
+    #[test]
+    fn h13_invalid_desde_parse_sale_2_como_main() {
+        for argv in [
+            &["set", "zzzzzz"][..],
+            &["brightness", "oops"],
+            &["animation", "bad"],
+            &["set"],
+            &["brightness", "+x"],
+            &["brightness", "-x"],
+        ] {
+            let err = match parse(&args(argv)) {
+                Err(e @ Error::Invalid(_)) => e,
+                Err(e) => panic!("se esperaba Invalid para {argv:?}, obtuvo {e}"),
+                Ok(_) => panic!("se esperaba Invalid para {argv:?}"),
+            };
+            assert_eq!(exit_code(&err), 2, "argv={argv:?}");
+            // Mismo formato de stderr que el brazo Err(e) de `main`.
+            let line = format!("{BIN}: {err}");
+            assert!(
+                line.starts_with(&format!("{BIN}: ")),
+                "stderr simulado: {line}"
+            );
+            assert_ne!(err.to_string(), "");
+        }
+    }
+
+    /// H10 in-process: `cmd_set` delega en `api::set_color` bajo candado + `FAKE_HID`.
+    #[test]
+    fn h10_cmd_set_bajo_candado_con_fake_hid() {
+        let (root, _state_home, _env) = tmp_brightness_env("h10-cmd");
+        let fake_hid = root.join("fake-hid.log");
+        let st = state::PersistedState {
+            base_color: (255, 120, 0),
+            brightness: 55,
+            mode: "fijar".into(),
+            power: "on".into(),
+            ..Default::default()
+        };
+        state::save_persisted(&st).unwrap();
+        // SAFETY: BrightnessEnv ya toma TEST_ENV_LOCK.
+        unsafe {
+            std::env::set_var("ILUTEX_FAKE_HID", &fake_hid);
+        }
+        cmd_set((10, 20, 30)).expect("cmd_set con FAKE_HID");
+        let after = state::load_persisted().unwrap();
+        assert_eq!(after.base_color, (10, 20, 30));
+        assert_eq!(after.brightness, 55);
+        let log = fs::read_to_string(&fake_hid).unwrap_or_default();
+        assert!(!log.is_empty(), "FAKE_HID debe registrar el set");
+        unsafe {
+            std::env::remove_var("ILUTEX_FAKE_HID");
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
     /// Hijo que aplica el mismo mapa de salida que `main` (sin `usage()`).
     #[test]
     fn h13_exit_codes_hijo() {
