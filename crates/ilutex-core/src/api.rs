@@ -62,18 +62,48 @@ pub fn status() -> io::Result<Status> {
 }
 
 /// Fija el color con el mismo contrato que `ilutex set`: detiene la animación,
-/// toma el candado y escala con el brillo persistido.
+/// toma el candado y lee el brillo **dentro** de la sección HID→estado (H10).
 ///
 /// # Errors
 ///
 /// Los mismos fallos de I/O, candado o animación viva que el comando `set`.
 pub fn set_color(rgb: Rgb) -> io::Result<()> {
     require_writer_clear()?;
-    let (_, pct) = state::load_state()?;
+    // Punto de cesión para el test H10: el brillo concurrente corre aquí,
+    // antes del candado, y el color debe leer el pct ya confirmado.
+    #[cfg(test)]
+    wait_h10_pre_lock_barrier();
     with_hid_write(|| {
+        let (_, pct) = state::load_state()?;
         state::apply(&mut lamp::Lamp::open()?, rgb, pct)?;
         Ok(())
     })
+}
+
+/// Si `ILUTEX_H10_PRE_LOCK` apunta al fichero «go», anuncia listo y espera.
+#[cfg(test)]
+fn wait_h10_pre_lock_barrier() {
+    use std::path::PathBuf;
+    use std::time::{Duration, Instant};
+
+    let Ok(go) = std::env::var("ILUTEX_H10_PRE_LOCK") else {
+        return;
+    };
+    let go = PathBuf::from(go);
+    let Some(dir) = go.parent() else {
+        return;
+    };
+    let ready = dir.join(format!("set-ready-{}", std::process::id()));
+    let _ = std::fs::write(&ready, b"ready\n");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !go.exists() {
+        assert!(
+            Instant::now() < deadline,
+            "timeout H10 pre-lock en {}",
+            go.display()
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
 }
 
 fn require_writer_clear() -> io::Result<()> {

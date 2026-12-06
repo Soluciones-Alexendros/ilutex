@@ -371,12 +371,9 @@ fn json_escape(s: &str) -> String {
 }
 
 fn cmd_set(c: Rgb) -> Result<(), Error> {
-    require_writer_clear()?;
-    let (_, pct) = state::load_state()?;
-    with_hid_write(|| {
-        state::apply(&mut Lamp::open()?, c, pct)?;
-        Ok(())
-    })
+    // Un solo camino: brillo leído bajo el candado (H10 / `api::set_color`).
+    crate::api::set_color(c)?;
+    Ok(())
 }
 
 fn cmd_off() -> Result<(), Error> {
@@ -803,6 +800,157 @@ mod tests {
         assert_eq!(
             final_brightness, 70,
             "KBC-03: ambos exit 0 → brillo 70; códigos A={code_a:?} B={code_b:?}"
+        );
+    }
+
+    /// Hijo H10: `set` verde; cede antes del candado para que el brillo gane.
+    #[test]
+    fn h10_set_color_hijo() {
+        if std::env::var_os("ILUTEX_SET_CHILD").is_none() {
+            return;
+        }
+        match cmd_set((0, 255, 0)) {
+            Ok(()) => std::process::exit(0),
+            Err(e) => {
+                if let Ok(go) = std::env::var("ILUTEX_H10_PRE_LOCK") {
+                    let err =
+                        PathBuf::from(go).with_file_name(format!("err-{}", std::process::id()));
+                    let _ = fs::write(&err, format!("set hijo: {e}\n"));
+                }
+                eprintln!("set hijo: {e}");
+                let _ = std::io::Write::flush(&mut std::io::stderr());
+                std::process::exit(1);
+            }
+        }
+    }
+
+    /// Hijo H10: fija brillo absoluto 80 con transporte falso.
+    #[test]
+    fn h10_brightness_set_hijo() {
+        if std::env::var_os("ILUTEX_BRIGHTNESS_SET_CHILD").is_none() {
+            return;
+        }
+        match cmd_brightness(BrightnessChange::Set(80)) {
+            Ok(()) => std::process::exit(0),
+            Err(e) => {
+                eprintln!("brightness set hijo: {e}");
+                let _ = std::io::Write::flush(&mut std::io::stderr());
+                std::process::exit(1);
+            }
+        }
+    }
+
+    /// H10: brillo confirmado entre clear y candado; `set` lee el pct bajo el
+    /// candado y conserva color nuevo + último brillo (80).
+    #[test]
+    fn h10_set_y_brillo_bajo_candado_conservan_color_y_pct() {
+        let (root, state_home, _env) = tmp_brightness_env("h10");
+        let runtime = root.join("runtime");
+        let barrier_dir = root.join("barrier");
+        fs::create_dir_all(&barrier_dir).unwrap();
+        let go = barrier_dir.join("go");
+        let fake_hid = root.join("fake-hid.log");
+
+        let st = state::PersistedState {
+            base_color: (255, 120, 0),
+            brightness: 50,
+            mode: "fijar".into(),
+            power: "on".into(),
+            ..Default::default()
+        };
+        state::save_persisted(&st).unwrap();
+
+        // SAFETY: TEST_ENV_LOCK vía BrightnessEnv.
+        unsafe {
+            std::env::set_var("ILUTEX_FAKE_HID", &fake_hid);
+        }
+
+        let mut set_cmd = std::process::Command::new(std::env::current_exe().unwrap());
+        set_cmd
+            .args(["--exact", "cli::tests::h10_set_color_hijo"])
+            .env("ILUTEX_SET_CHILD", "1")
+            .env("ILUTEX_H10_PRE_LOCK", &go)
+            .env("ILUTEX_FAKE_HID", &fake_hid)
+            .env("XDG_STATE_HOME", &state_home)
+            .env("XDG_RUNTIME_DIR", &runtime)
+            .env_remove("RUST_TEST_THREADS")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        if let Ok(lock) = std::env::var("ILUTEX_WRITER_LOCK") {
+            set_cmd.env("ILUTEX_WRITER_LOCK", lock);
+        }
+        let set_child = set_cmd.spawn().expect("hijo set");
+
+        let ready_deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let ready = fs::read_dir(&barrier_dir)
+                .unwrap()
+                .filter_map(Result::ok)
+                .any(|e| e.file_name().to_string_lossy().starts_with("set-ready-"));
+            if ready {
+                break;
+            }
+            assert!(
+                Instant::now() < ready_deadline,
+                "timeout esperando set-ready H10"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+
+        // Brillo mientras `set` cede antes del candado.
+        let mut bright_cmd = std::process::Command::new(std::env::current_exe().unwrap());
+        bright_cmd
+            .args(["--exact", "cli::tests::h10_brightness_set_hijo"])
+            .env("ILUTEX_BRIGHTNESS_SET_CHILD", "1")
+            .env("ILUTEX_FAKE_HID", &fake_hid)
+            .env("XDG_STATE_HOME", &state_home)
+            .env("XDG_RUNTIME_DIR", &runtime)
+            .env_remove("RUST_TEST_THREADS")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        if let Ok(lock) = std::env::var("ILUTEX_WRITER_LOCK") {
+            bright_cmd.env("ILUTEX_WRITER_LOCK", lock);
+        }
+        let bright_out = bright_cmd.output().expect("hijo brillo");
+        assert_eq!(
+            bright_out.status.code(),
+            Some(0),
+            "bright stderr: {}",
+            String::from_utf8_lossy(&bright_out.stderr)
+        );
+        assert_eq!(state::load_persisted().unwrap().brightness, 80);
+
+        fs::write(&go, b"go\n").unwrap();
+        let set_out = set_child.wait_with_output().expect("wait set");
+        let after = state::load_persisted().unwrap();
+        let fake_log = fs::read_to_string(&fake_hid).unwrap_or_default();
+        let err_files: String = fs::read_dir(&barrier_dir)
+            .into_iter()
+            .flatten()
+            .filter_map(Result::ok)
+            .filter(|e| e.file_name().to_string_lossy().starts_with("err-"))
+            .filter_map(|e| fs::read_to_string(e.path()).ok())
+            .collect();
+
+        unsafe {
+            std::env::remove_var("ILUTEX_FAKE_HID");
+        }
+        let _ = fs::remove_dir_all(&root);
+
+        assert_eq!(
+            set_out.status.code(),
+            Some(0),
+            "set\nstderr: {}\nerrfiles: {err_files}\nfake: {fake_log}",
+            String::from_utf8_lossy(&set_out.stderr)
+        );
+        assert_eq!(after.base_color, (0, 255, 0), "color nuevo bajo candado");
+        assert_eq!(
+            after.brightness, 80,
+            "último brillo confirmado; fake={fake_log}"
+        );
+        assert!(
+            !fake_log.is_empty(),
+            "el transporte falso debe registrar escrituras"
         );
     }
 
