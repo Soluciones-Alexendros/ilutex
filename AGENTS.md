@@ -89,6 +89,7 @@ po/                   gettext (mesa; ADR 14)
 
 - «Build» significa implementar el plan actual o adjunto: no reeditar el fichero del plan ni recrear los to-dos ya creados.
 - Tras cerrar un incremento, limpia PRs obsoletas/draft y ramas remotas ya fusionadas cuando el operador lo pide (o como parte del cierre/monitorización).
+- Al monitorizar una cola de PRs, actualizar ramas BEHIND (`gh pr update-branch`) y mantener auto-merge squash para integración secuencial; no usar `--admin`.
 - Ante checks o workflows de CI duplicados, consolida o elimina la redundancia en lugar de dejar pipelines equivalentes en paralelo.
 - Ramas nuevas desde `main` para PRs de agente local usan el prefijo `cursor-alexendros/` (además del `cursor/…` de Cloud).
 - El tag/push de una versión solo se hace con autorización explícita del operador para esa versión.
@@ -99,6 +100,7 @@ po/                   gettext (mesa; ADR 14)
 
 - Remoto canónico en GitHub: `Soluciones-Alexendros/ilutex`.
 - El job `quality` incluye gitleaks (binario y action), `cargo-audit`, `cargo tarpaulin --fail-under 70` sobre `ilutex-core`, clippy del núcleo y de la bandeja, y el typecheck pnpm de la mesa. No hay `pip-audit` ni `unittest` de la GUI Python: `gui/` se retiró. WebKit, el `.deb` y la ventana mock viven en el job `desktop`.
-- `release.yml` firma artefactos con cosign keyless.
+- `release.yml` firma artefactos con cosign keyless; el árbol tras `build --locked` debe quedar limpio, incluido `apps/desktop/src-tauri/gen/schemas/capabilities.json` alineado con la regeneración Tauri (p. ej. `core:window:allow-close`).
 - Canales de distribución a alinear en instalador y docs: AUR, Debian/`cargo-deb`, paquetes npm por plataforma y pkgs Omarchy.
 - Cadenas de PRs en paralelo usan worktrees aislados bajo `ilutex-worktrees/<slug>/` desde `origin/main`; el workspace abierto puede no ser `main`.
+- Runtime `/run/ilutex` debe ser `0750 root:ilutex` (lock `0660`); modos más abiertos hacen que el CLI rechace escrituras.
