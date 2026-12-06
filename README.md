@@ -87,19 +87,22 @@ Matriz completa (probado / candidato / experimental / no soportado):
 
 ## Compatibilidad
 
-El CLI es un binario sin crates externos (sí depende de libc y del kernel).
-La mesa de luz necesita **WebKitGTK 4.1** (Tauri). La bandeja
-(`ilutex-gui-tray`, SNI vía libayatana en hosts compatibles) es opcional y separada.
+El CLI es un binario sin crates externos (sí depende de libc ≥ 2.34 y del
+kernel). La mesa y la bandeja precompiladas exigen **glibc ≥ 2.39**,
+**WebKitGTK 4.1** y GTK 3. El `.deb` declara `libc6 (>= 2.39)` porque
+empaqueta esos binarios gráficos. Resumen (ninguna casilla **probado**
+sin arranque real; detalle en
+[`docs/compatibility/matriz.md`](docs/compatibility/matriz.md)):
 
-| Distro | Instalación | CLI | GUI (GTK ≥ 4.14 · Adw ≥ 1.5) |
-|---|---|---|---|
-| Debian 12 | `.deb` / script | Candidato | No soportada (GTK &lt; 4.14, Adw 1.2) |
-| Debian 13 / Ubuntu 24.04+ | `.deb` / script | Candidato | Candidato (GTK ≥ 4.14 y Adw ≥ 1.5) |
-| Ubuntu 22.04 | `.deb` / script | Candidato | No soportada (GTK &lt; 4.14) |
-| Arch | script / release | Candidato | Candidato; AUR no acreditado |
-| Fedora | script / npm CLI | Candidato | Candidato; RPM no verificado |
-| openSUSE | — | Fuera del alcance anunciado | — |
-| npm | `npm i -g ilutex` | Sí (solo binario) | No incluida |
+| Distro | Instalación | Compilación | CLI precompilado | GUI / bandeja precompilada |
+|---|---|---|---|---|
+| Debian 12 | `.deb` / script | Candidato | Candidato (glibc 2.36 ≥ 2.34) | **No soportada** (glibc &lt; 2.39) |
+| Debian 13 / Ubuntu 24.04+ | `.deb` / script | Candidato | Candidato | Candidato (glibc ≥ 2.39 + WebKitGTK 4.1) |
+| Ubuntu 22.04 | `.deb` / script | Candidato | Candidato (glibc 2.35 ≥ 2.34) | **No soportada** (glibc &lt; 2.39) |
+| Arch | script / release | Candidato | Candidato | Candidato; AUR no acreditado |
+| Fedora | script / npm CLI | Candidato | Candidato | Candidato; RPM no verificado |
+| openSUSE | — | Fuera del alcance | Fuera del alcance | — |
+| npm | `npm i -g ilutex` | — | Sí (solo binario CLI) | No incluida |
 
 `install.sh` y la GUI detectan la distro (`/etc/os-release`) y proponen el
 comando de paquetes cuando falta algo. Sin systemd: udev y CLI siguen
