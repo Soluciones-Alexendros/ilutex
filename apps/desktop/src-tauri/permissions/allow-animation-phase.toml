@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-animation-phase"
+description = "Permite animation_phase"
+commands.allow = ["animation_phase"]

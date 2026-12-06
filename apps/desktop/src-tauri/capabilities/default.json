@@ -10,6 +10,7 @@
     "allow-set-brightness",
     "allow-run-animation",
     "allow-stop-animation",
+    "allow-animation-phase",
     "allow-restore-color",
     "allow-power-off",
     "allow-get-prefs",
