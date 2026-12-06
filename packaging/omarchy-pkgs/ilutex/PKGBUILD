@@ -37,7 +37,7 @@ build() {
 
 package() {
   _src_root
-  # shellcheck source=../../install-system-files.sh
+  # shellcheck disable=SC1091  # ruta relativa al cwd de package(), no al PKGBUILD
   . packaging/install-system-files.sh
   ilutex_install_system_files . "$pkgdir"
 }
