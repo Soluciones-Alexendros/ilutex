@@ -15,6 +15,7 @@
     "allow-power-off",
     "allow-get-prefs",
     "allow-set-prefs",
-    "allow-permission-help"
+    "allow-permission-help",
+    "core:window:allow-close"
   ]
 }
