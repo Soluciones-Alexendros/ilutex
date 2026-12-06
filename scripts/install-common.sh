@@ -49,14 +49,13 @@ in_ilutex_group() {
 }
 
 # Sustituye dst solo si el contenido difiere (idempotente: mtime estable).
-# Devuelve 0 si escribió, 1 si ya era idéntico.
+# Siempre sale 0: idéntico no es error (compatible con set -e en reinstalación).
 install_if_changed() {
   local src="$1" dst="$2" mode="${3:-644}"
   if [ -f "$dst" ] && cmp -s "$src" "$dst"; then
-    return 1
+    return 0
   fi
   install -m"$mode" "$src" "$dst"
-  return 0
 }
 
 # Resuelve el árbol fuente: tarball de --release o el repo que contiene scripts/.
