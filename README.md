@@ -121,16 +121,16 @@ Contrato de brillo, apagado, restauración y JSON:
 | `ilutex info` | Muestra dispositivo y estado |
 | `ilutex-gui --tray` | Mesa de luz (solo bandeja con `--tray`) |
 
-Atajos de la GUI: `Ctrl+1…9` cambia de filtro, `+`/`−` ajusta intensidad, `?` muestra ayuda, `Q` sale.
+Atajos de la GUI: `Ctrl+1…9` elige predefinido, `+`/`−` ajusta brillo, `?` muestra ayuda, `Q` sale.
 
 | Atajo | Acción |
 |---|---|
 | `?` / `Shift + /` | Tabla de atajos en pantalla |
-| `Q` | Salir (pregunta si hay un cambio pendiente) |
+| `Q` | Salir (pregunta si hay un cambio de brillo pendiente) |
 | `Enter` / `Espacio` | Fijar luz continua con el color actual |
-| `Ctrl + 1…9` | Elegir filtro por posición |
+| `Ctrl + 1…9` | Elegir predefinido por posición (1 = primero) |
 | `+` / `−` | Subir o bajar el brillo |
-| Flechas | Recorrer los filtros |
+| Flechas | Recorrer los predefinidos |
 
 Idioma: la mesa de luz sigue el locale del sistema y trae catálogos
 completos en **español** e **inglés** (cae a español si el locale no está

@@ -31,7 +31,11 @@
 
 - Abrir, presentar o consultar la ventana **no** escribe en el HID.
 - Un cambio visual pendiente no se anuncia como aplicado.
-- Si la aplicación falla, se revierte o se marca el error; no se finge éxito.
+- Si la aplicación falla, se revierte o se marca el error; no se finge éxito
+  (incluye el control de brillo: vuelve al último porcentaje confirmado).
+- Los atajos publicados en el README (`?`, `Q`, `Ctrl+1…9`, `+`/`−`,
+  Enter/Espacio, flechas) son los de la mesa Tauri; no se documentan
+  atajos que la ventana no implemente.
 - La bandeja no inventa el modo `breathe` ante una animación desconocida.
 
 ## Sesión y preferencias
@@ -68,7 +72,7 @@ no cuenta como desactivación.
 | KC-05 | T-07 | Sin entorno XDG válido no aparece un fallback compartido. |
 | KC-08, KC-09 | T-08, T-09 | Dos actualizaciones de estado no se pierden. Un esquema futuro no se reescribe. |
 | KC-06, KC-07 | T-10, T-11, T-12 | `restore --on-login` obedece `restore_policy=never`. Una animación que no arranca no queda anunciada. La salida vieja no pisa el modo nuevo. |
-| KC-11–KC-16 | T-13–T-16 | La UI no se bloquea con el backend ocupado. El color fallido se revierte. `close` no ejecuta la animación pendiente. |
+| KC-11–KC-16 | T-13–T-16 | La UI no se bloquea con el backend ocupado. Color o brillo fallidos se revierten. `close` no ejecuta la animación pendiente. |
 
 El detalle de cada caso vive en el plan de estabilización. Esta tabla solo
 impide dar por cerrado un comportamiento sin la prueba nombrada.
