@@ -52,11 +52,16 @@ fn prefs_dto_from(p: prefs::Prefs) -> PrefsDto {
     }
 }
 
-/// Contrato de persistencia / hardware tras un trait.
+/// Contrato de dispositivo: color, brillo, apagado, restauración y animación.
 pub trait Backend: Send + Sync {
     fn name(&self) -> &'static str;
     fn set_color(&self, rgb: Rgb) -> Result<(), String>;
     fn status(&self) -> Result<StatusDto, String>;
+    fn set_brightness(&self, pct: u32) -> Result<(), String>;
+    fn power_off(&self) -> Result<(), String>;
+    fn restore(&self) -> Result<(), String>;
+    fn start_animation(&self, mode: &str) -> Result<(), String>;
+    fn stop_animation(&self) -> Result<(), String>;
 }
 
 struct RealBackend;
@@ -75,13 +80,33 @@ impl Backend for RealBackend {
             .map_err(|e| permissions::explain_error(&e.to_string()))
             .map(|s| StatusDto::from_persisted(s, self.name()))
     }
+
+    fn set_brightness(&self, pct: u32) -> Result<(), String> {
+        map_cli_err(cli_spawn::brightness(pct))
+    }
+
+    fn power_off(&self) -> Result<(), String> {
+        map_cli_err(cli_spawn::off())
+    }
+
+    fn restore(&self) -> Result<(), String> {
+        map_cli_err(cli_spawn::restore())
+    }
+
+    fn start_animation(&self, mode: &str) -> Result<(), String> {
+        map_cli_err(cli_spawn::animation_mode(mode))
+    }
+
+    fn stop_animation(&self) -> Result<(), String> {
+        map_cli_err(cli_spawn::stop())
+    }
 }
 
 struct MockBackend {
     inner: Mutex<StatusDto>,
 }
 
-fn lock_mock(inner: &Mutex<StatusDto>) -> Result<std::sync::MutexGuard<'_, StatusDto>, String> {
+fn lock_status(inner: &Mutex<StatusDto>) -> Result<std::sync::MutexGuard<'_, StatusDto>, String> {
     inner.lock().map_err(|_| "mutex envenenado".to_string())
 }
 
@@ -106,7 +131,7 @@ impl Backend for MockBackend {
 
     fn set_color(&self, rgb: Rgb) -> Result<(), String> {
         let hex = format!("{:02x}{:02x}{:02x}", rgb.0, rgb.1, rgb.2);
-        let mut guard = lock_mock(&self.inner)?;
+        let mut guard = lock_status(&self.inner)?;
         guard.base_hex = hex;
         guard.power = "on".into();
         guard.mode = "fijar".into();
@@ -114,7 +139,49 @@ impl Backend for MockBackend {
     }
 
     fn status(&self) -> Result<StatusDto, String> {
-        Ok(lock_mock(&self.inner)?.clone())
+        Ok(lock_status(&self.inner)?.clone())
+    }
+
+    fn set_brightness(&self, pct: u32) -> Result<(), String> {
+        let mut guard = lock_status(&self.inner)?;
+        guard.brightness = pct.min(100);
+        if guard.power == "off" {
+            guard.power = "on".into();
+            guard.mode = "fijar".into();
+        }
+        Ok(())
+    }
+
+    fn power_off(&self) -> Result<(), String> {
+        let mut guard = lock_status(&self.inner)?;
+        guard.power = "off".into();
+        guard.mode = "fijar".into();
+        Ok(())
+    }
+
+    fn restore(&self) -> Result<(), String> {
+        let mut guard = lock_status(&self.inner)?;
+        guard.power = "on".into();
+        guard.mode = "fijar".into();
+        Ok(())
+    }
+
+    fn start_animation(&self, mode: &str) -> Result<(), String> {
+        let mode = mode.trim().to_lowercase();
+        if !matches!(mode.as_str(), "breathe" | "rainbow") {
+            return Err(format!("animación desconocida: {mode}"));
+        }
+        let mut guard = lock_status(&self.inner)?;
+        guard.power = "on".into();
+        guard.mode = mode;
+        Ok(())
+    }
+
+    fn stop_animation(&self) -> Result<(), String> {
+        let mut guard = lock_status(&self.inner)?;
+        guard.mode = "fijar".into();
+        guard.power = "on".into();
+        Ok(())
     }
 }
 
@@ -201,36 +268,41 @@ async fn permission_help() -> String {
 }
 
 #[tauri::command]
-async fn set_brightness(pct: u32) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || map_cli_err(cli_spawn::brightness(pct)))
+async fn set_brightness(pct: u32, handle: State<'_, BackendHandle>) -> Result<(), String> {
+    let backend = handle.0.clone();
+    tauri::async_runtime::spawn_blocking(move || backend.set_brightness(pct))
         .await
         .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-async fn run_animation(mode: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || map_cli_err(cli_spawn::animation_mode(&mode)))
+async fn run_animation(mode: String, handle: State<'_, BackendHandle>) -> Result<(), String> {
+    let backend = handle.0.clone();
+    tauri::async_runtime::spawn_blocking(move || backend.start_animation(&mode))
         .await
         .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-async fn stop_animation() -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(|| map_cli_err(cli_spawn::stop()))
+async fn stop_animation(handle: State<'_, BackendHandle>) -> Result<(), String> {
+    let backend = handle.0.clone();
+    tauri::async_runtime::spawn_blocking(move || backend.stop_animation())
         .await
         .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-async fn restore_color() -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(|| map_cli_err(cli_spawn::restore()))
+async fn restore_color(handle: State<'_, BackendHandle>) -> Result<(), String> {
+    let backend = handle.0.clone();
+    tauri::async_runtime::spawn_blocking(move || backend.restore())
         .await
         .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-async fn power_off() -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(|| map_cli_err(cli_spawn::off()))
+async fn power_off(handle: State<'_, BackendHandle>) -> Result<(), String> {
+    let backend = handle.0.clone();
+    tauri::async_runtime::spawn_blocking(move || backend.power_off())
         .await
         .map_err(|e| e.to_string())?
 }
@@ -265,7 +337,7 @@ mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    /// Backend de prueba: cuenta escrituras (set_color) sin tocar hardware.
+    /// Backend de prueba: cuenta escrituras sin tocar hardware ni CLI.
     struct CountingBackend {
         writes: AtomicUsize,
         inner: Mutex<StatusDto>,
@@ -288,6 +360,10 @@ mod tests {
         fn write_count(&self) -> usize {
             self.writes.load(Ordering::SeqCst)
         }
+
+        fn note_write(&self) {
+            self.writes.fetch_add(1, Ordering::SeqCst);
+        }
     }
 
     impl Backend for CountingBackend {
@@ -296,9 +372,9 @@ mod tests {
         }
 
         fn set_color(&self, rgb: Rgb) -> Result<(), String> {
-            self.writes.fetch_add(1, Ordering::SeqCst);
+            self.note_write();
             let hex = format!("{:02x}{:02x}{:02x}", rgb.0, rgb.1, rgb.2);
-            let mut guard = lock_mock(&self.inner)?;
+            let mut guard = lock_status(&self.inner)?;
             guard.base_hex = hex;
             guard.power = "on".into();
             guard.mode = "fijar".into();
@@ -306,7 +382,45 @@ mod tests {
         }
 
         fn status(&self) -> Result<StatusDto, String> {
-            Ok(lock_mock(&self.inner)?.clone())
+            Ok(lock_status(&self.inner)?.clone())
+        }
+
+        fn set_brightness(&self, pct: u32) -> Result<(), String> {
+            self.note_write();
+            let mut guard = lock_status(&self.inner)?;
+            guard.brightness = pct.min(100);
+            Ok(())
+        }
+
+        fn power_off(&self) -> Result<(), String> {
+            self.note_write();
+            let mut guard = lock_status(&self.inner)?;
+            guard.power = "off".into();
+            guard.mode = "fijar".into();
+            Ok(())
+        }
+
+        fn restore(&self) -> Result<(), String> {
+            self.note_write();
+            let mut guard = lock_status(&self.inner)?;
+            guard.power = "on".into();
+            guard.mode = "fijar".into();
+            Ok(())
+        }
+
+        fn start_animation(&self, mode: &str) -> Result<(), String> {
+            self.note_write();
+            let mut guard = lock_status(&self.inner)?;
+            guard.mode = mode.into();
+            guard.power = "on".into();
+            Ok(())
+        }
+
+        fn stop_animation(&self) -> Result<(), String> {
+            self.note_write();
+            let mut guard = lock_status(&self.inner)?;
+            guard.mode = "fijar".into();
+            Ok(())
         }
     }
 
@@ -317,6 +431,43 @@ mod tests {
         let s = b.status().expect("status mock");
         assert_eq!(s.base_hex, "00ff00");
         assert_eq!(b.name(), "mock");
+    }
+
+    #[test]
+    fn mock_cubre_todas_las_acciones_sin_cli() {
+        let b = MockBackend::new();
+        b.set_brightness(40).unwrap();
+        assert_eq!(b.status().unwrap().brightness, 40);
+        b.start_animation("breathe").unwrap();
+        assert_eq!(b.status().unwrap().mode, "breathe");
+        b.stop_animation().unwrap();
+        assert_eq!(b.status().unwrap().mode, "fijar");
+        b.start_animation("rainbow").unwrap();
+        b.power_off().unwrap();
+        let off = b.status().unwrap();
+        assert_eq!(off.power, "off");
+        assert_eq!(off.mode, "fijar");
+        b.restore().unwrap();
+        let on = b.status().unwrap();
+        assert_eq!(on.power, "on");
+        assert_eq!(on.mode, "fijar");
+        assert!(b.start_animation("nope").is_err());
+    }
+
+    #[test]
+    fn mock_impl_no_usa_command() {
+        let src = include_str!("lib.rs");
+        let mock_impl = src
+            .split("impl Backend for MockBackend")
+            .nth(1)
+            .unwrap_or("")
+            .split("fn backend_from_env")
+            .next()
+            .unwrap_or("");
+        assert!(
+            !mock_impl.contains("cli_spawn") && !mock_impl.contains("Command"),
+            "MockBackend no debe lanzar el CLI real"
+        );
     }
 
     #[test]
@@ -335,7 +486,6 @@ mod tests {
             let status = b.status().expect("status");
             assert_eq!(status.power, power);
             assert_eq!(status.mode, mode);
-            // Ciclo de mesa: leer estado al abrir / al cerrar — sin restore ni set.
             let _ = b.status().expect("status al cerrar");
             assert_eq!(
                 b.write_count(),
@@ -347,7 +497,6 @@ mod tests {
 
     #[test]
     fn setup_ya_no_llama_restore() {
-        // Solo el cuerpo de `run` (antes de los tests) importa para el arranque.
         let src = include_str!("lib.rs");
         let run_body = src
             .split("pub fn run()")
