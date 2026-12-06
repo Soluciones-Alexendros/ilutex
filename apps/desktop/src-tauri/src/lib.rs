@@ -177,12 +177,13 @@ async fn get_prefs() -> Result<PrefsDto, String> {
 #[tauri::command]
 async fn set_prefs(dto: PrefsDto) -> Result<PrefsDto, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        // Autostart primero: si falla, no persistir el resto como hecho.
+        autostart::set_enabled(dto.autostart)?;
         let mut p = prefs::load();
         p.theme = prefs::normalize_theme(&dto.theme);
         p.effects = dto.effects;
         p.restore_on_login = dto.restore_on_login;
         prefs::save(&p).map_err(|e| e.to_string())?;
-        autostart::set_enabled(dto.autostart)?;
         Ok(PrefsDto::from(p))
     })
     .await
