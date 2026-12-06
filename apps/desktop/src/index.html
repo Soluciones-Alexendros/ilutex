@@ -58,6 +58,40 @@
         <button type="button" id="btn-off" data-i18n="Off">Off</button>
       </section>
     </main>
+    <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title">
+      <h2 id="help-title" data-i18n="Shortcuts">Keyboard shortcuts</h2>
+      <table>
+        <tbody>
+          <tr>
+            <th scope="row"><kbd data-i18n="ShortcutHelp">? / Shift+/</kbd></th>
+            <td data-i18n="ShortcutHelpAction">Show this shortcuts table</td>
+          </tr>
+          <tr>
+            <th scope="row"><kbd data-i18n="ShortcutQuit">Q</kbd></th>
+            <td data-i18n="ShortcutQuitAction">Quit (asks if a change is pending)</td>
+          </tr>
+          <tr>
+            <th scope="row"><kbd data-i18n="ShortcutFix">Enter / Space</kbd></th>
+            <td data-i18n="ShortcutFixAction">Fix continuous light with the current color</td>
+          </tr>
+          <tr>
+            <th scope="row"><kbd data-i18n="ShortcutPreset">Ctrl+1…9</kbd></th>
+            <td data-i18n="ShortcutPresetAction">Choose preset by position</td>
+          </tr>
+          <tr>
+            <th scope="row"><kbd data-i18n="ShortcutBright">+ / −</kbd></th>
+            <td data-i18n="ShortcutBrightAction">Raise or lower brightness</td>
+          </tr>
+          <tr>
+            <th scope="row"><kbd data-i18n="ShortcutNav">Arrow keys</kbd></th>
+            <td data-i18n="ShortcutNavAction">Move across presets</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="actions">
+        <button type="button" id="help-close" data-i18n="CloseHelp">Close</button>
+      </div>
+    </dialog>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>
