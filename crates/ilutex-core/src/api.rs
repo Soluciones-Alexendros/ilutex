@@ -61,6 +61,33 @@ pub fn status() -> io::Result<Status> {
     })
 }
 
+/// Política de restauración al login (`user` | `never`).
+///
+/// # Errors
+///
+/// Fallos de lectura del fichero de estado en XDG.
+pub fn restore_policy() -> io::Result<String> {
+    state::restore_policy()
+}
+
+/// Si el login debe reaplicar el color (`restore_policy != never`).
+///
+/// # Errors
+///
+/// Fallos de lectura del fichero de estado en XDG.
+pub fn should_restore_on_login() -> io::Result<bool> {
+    state::should_restore_on_login()
+}
+
+/// Escribe la política de restauración en el estado del núcleo.
+///
+/// # Errors
+///
+/// Fallos de lectura/escritura del fichero de estado en XDG.
+pub fn set_restore_policy(policy: &str) -> io::Result<()> {
+    state::set_restore_policy(policy)
+}
+
 /// Fija el color con el mismo contrato que `ilutex set`: detiene la animación,
 /// toma el candado y escala con el brillo persistido.
 ///
@@ -106,9 +133,14 @@ mod tests {
     use std::path::PathBuf;
 
     fn tmp_dir_with_valid_state(label: &str) -> PathBuf {
+        use std::os::unix::fs::DirBuilderExt;
         let tmp = PathBuf::from(format!("/tmp/ilutex-api-{label}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&tmp);
-        fs::create_dir_all(tmp.join("ilutex")).unwrap();
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(tmp.join("ilutex"))
+            .unwrap();
         fs::write(
             tmp.join("ilutex/state"),
             include_str!("../testdata/state/valid_v1.state"),
@@ -134,6 +166,20 @@ mod tests {
         assert_eq!(s.brightness, 60);
         assert_eq!(s.power, "on");
         assert_eq!(s.mode, "fijar");
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn restore_policy_never_desactiva_login() {
+        let mut env = crate::EnvGuard::lock();
+        let tmp = tmp_dir_with_valid_state("restore-policy");
+        env.set("XDG_STATE_HOME", &tmp);
+        assert!(should_restore_on_login().unwrap());
+        set_restore_policy("never").unwrap();
+        assert_eq!(restore_policy().unwrap(), "never");
+        assert!(!should_restore_on_login().unwrap());
+        set_restore_policy("user").unwrap();
+        assert!(should_restore_on_login().unwrap());
         let _ = fs::remove_dir_all(&tmp);
     }
 

@@ -1,4 +1,5 @@
-//! Preferencias: migración única desde GSettings/ficheros legacy → JSON en XDG.
+//! Preferencias de mesa: tema y efectos en JSON XDG.
+//! La política de restauración vive en el estado del núcleo (`restore_policy`).
 
 use std::fs;
 use std::path::PathBuf;
@@ -17,7 +18,6 @@ pub struct Prefs {
     pub schema_version: u32,
     pub theme: String,
     pub effects: bool,
-    pub restore_on_login: bool,
 }
 
 impl Default for Prefs {
@@ -26,9 +26,34 @@ impl Default for Prefs {
             schema_version: 1,
             theme: "system".into(),
             effects: true,
-            restore_on_login: true,
         }
     }
+}
+
+/// Forma heredada del JSON (incluye `restore_on_login` una sola vez).
+#[derive(Debug, Deserialize)]
+struct PrefsFile {
+    #[serde(default = "default_schema")]
+    schema_version: u32,
+    #[serde(default = "default_theme")]
+    theme: String,
+    #[serde(default = "default_effects")]
+    effects: bool,
+    /// Solo para migrar a `restore_policy` del núcleo; no se vuelve a guardar.
+    #[serde(default)]
+    restore_on_login: Option<bool>,
+}
+
+fn default_schema() -> u32 {
+    1
+}
+
+fn default_theme() -> String {
+    "system".into()
+}
+
+fn default_effects() -> bool {
+    true
 }
 
 fn config_dir() -> PathBuf {
@@ -98,12 +123,29 @@ fn parse_gsettings_string(raw: &str) -> Option<String> {
     None
 }
 
-/// Carga preferencias; migra desde GSettings o ficheros si hace falta.
+/// Aplica `restore_on_login: false` heredado → `restore_policy=never` del núcleo.
+fn migrate_restore_false_to_core() {
+    let _ = ilutex::api::set_restore_policy("never");
+}
+
+/// Carga preferencias de mesa; migra restore legado una sola vez al núcleo.
 pub fn load() -> Prefs {
     let path = settings_path();
     if let Ok(data) = fs::read_to_string(&path) {
-        if let Ok(p) = serde_json::from_str::<Prefs>(&data) {
-            return p;
+        if let Ok(file) = serde_json::from_str::<PrefsFile>(&data) {
+            let prefs = Prefs {
+                schema_version: file.schema_version,
+                theme: normalize_theme(&file.theme),
+                effects: file.effects,
+            };
+            if file.restore_on_login == Some(false) {
+                migrate_restore_false_to_core();
+                let _ = save(&prefs);
+            } else if file.restore_on_login.is_some() {
+                // Campo legado true/omitido: reescribe JSON sin restore_on_login.
+                let _ = save(&prefs);
+            }
+            return prefs;
         }
     }
     let mut p = Prefs::default();
@@ -121,18 +163,21 @@ pub fn load() -> Prefs {
     } else {
         p.effects = legacy_bool(LEGACY_EFFECTS, true);
     }
-    if let Some(raw) = gsettings_raw("restore-on-login") {
-        if let Some(v) = parse_gsettings_bool(&raw) {
-            p.restore_on_login = v;
-        }
+    let legacy_restore = if let Some(raw) = gsettings_raw("restore-on-login") {
+        parse_gsettings_bool(&raw)
+    } else if config_dir().join("ilutex").join(LEGACY_RESTORE).is_file() {
+        Some(legacy_bool(LEGACY_RESTORE, true))
     } else {
-        p.restore_on_login = legacy_bool(LEGACY_RESTORE, true);
+        None
+    };
+    if legacy_restore == Some(false) {
+        migrate_restore_false_to_core();
     }
     let _ = save(&p);
     p
 }
 
-/// Persiste preferencias en el almacén nuevo (única fuente tras migración).
+/// Persiste preferencias de mesa (tema y efectos).
 pub fn save(prefs: &Prefs) -> std::io::Result<()> {
     let path = settings_path();
     if let Some(parent) = path.parent() {
@@ -156,6 +201,9 @@ pub fn normalize_theme(theme: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
+
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
 
     #[test]
     fn normalize_theme_rechaza_basura() {
@@ -173,5 +221,55 @@ mod tests {
     fn legacy_bool_acepta_on_y_off() {
         assert!(legacy_bool("missing", true));
         assert!(!legacy_bool("missing", false));
+    }
+
+    #[test]
+    fn migra_restore_on_login_false_a_never() {
+        let _guard = ENV_LOCK.lock().unwrap();
+        let pid = std::process::id();
+        let cfg = PathBuf::from(format!("/tmp/ilutex-prefs-mig-{pid}"));
+        let state = PathBuf::from(format!("/tmp/ilutex-state-mig-{pid}"));
+        let _ = fs::remove_dir_all(&cfg);
+        let _ = fs::remove_dir_all(&state);
+        use std::os::unix::fs::DirBuilderExt;
+        fs::create_dir_all(cfg.join("ilutex")).unwrap();
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(state.join("ilutex"))
+            .unwrap();
+        fs::write(
+            state.join("ilutex/state"),
+            include_str!("../../../../crates/ilutex-core/testdata/state/valid_v1.state"),
+        )
+        .unwrap();
+        fs::write(
+            cfg.join("ilutex/settings.json"),
+            r#"{"schema_version":1,"theme":"dark","effects":false,"restore_on_login":false}"#,
+        )
+        .unwrap();
+
+        let prev_cfg = std::env::var_os("XDG_CONFIG_HOME");
+        let prev_state = std::env::var_os("XDG_STATE_HOME");
+        std::env::set_var("XDG_CONFIG_HOME", &cfg);
+        std::env::set_var("XDG_STATE_HOME", &state);
+
+        let p = load();
+        assert_eq!(p.theme, "dark");
+        assert!(!p.effects);
+        assert_eq!(ilutex::api::restore_policy().unwrap(), "never");
+        let rewritten = fs::read_to_string(cfg.join("ilutex/settings.json")).unwrap();
+        assert!(!rewritten.contains("restore_on_login"));
+
+        match prev_cfg {
+            Some(v) => std::env::set_var("XDG_CONFIG_HOME", v),
+            None => std::env::remove_var("XDG_CONFIG_HOME"),
+        }
+        match prev_state {
+            Some(v) => std::env::set_var("XDG_STATE_HOME", v),
+            None => std::env::remove_var("XDG_STATE_HOME"),
+        }
+        let _ = fs::remove_dir_all(&cfg);
+        let _ = fs::remove_dir_all(&state);
     }
 }

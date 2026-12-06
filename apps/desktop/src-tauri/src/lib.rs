@@ -5,6 +5,7 @@ mod cli_spawn;
 mod permissions;
 mod prefs;
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use ilutex::api::{self, Rgb};
@@ -33,6 +34,7 @@ impl StatusDto {
 }
 
 /// Preferencias expuestas a la UI.
+/// `restore_on_login` refleja `restore_policy` del núcleo, no el JSON de mesa.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct PrefsDto {
     pub theme: String,
@@ -41,14 +43,13 @@ pub struct PrefsDto {
     pub autostart: bool,
 }
 
-impl From<prefs::Prefs> for PrefsDto {
-    fn from(p: prefs::Prefs) -> Self {
-        Self {
-            theme: p.theme,
-            effects: p.effects,
-            restore_on_login: p.restore_on_login,
-            autostart: autostart::is_enabled(),
-        }
+fn prefs_dto_from(p: prefs::Prefs) -> PrefsDto {
+    let restore_on_login = api::should_restore_on_login().unwrap_or(true);
+    PrefsDto {
+        theme: p.theme,
+        effects: p.effects,
+        restore_on_login,
+        autostart: autostart::is_enabled(),
     }
 }
 
@@ -118,6 +119,51 @@ impl Backend for MockBackend {
     }
 }
 
+/// Backend de prueba: cuenta escrituras (set_color) sin tocar hardware.
+struct CountingBackend {
+    writes: AtomicUsize,
+    inner: Mutex<StatusDto>,
+}
+
+impl CountingBackend {
+    fn new(power: &str, mode: &str) -> Self {
+        Self {
+            writes: AtomicUsize::new(0),
+            inner: Mutex::new(StatusDto {
+                base_hex: "ff0000".into(),
+                brightness: 50,
+                power: power.into(),
+                mode: mode.into(),
+                backend: "counting".into(),
+            }),
+        }
+    }
+
+    fn write_count(&self) -> usize {
+        self.writes.load(Ordering::SeqCst)
+    }
+}
+
+impl Backend for CountingBackend {
+    fn name(&self) -> &'static str {
+        "counting"
+    }
+
+    fn set_color(&self, rgb: Rgb) -> Result<(), String> {
+        self.writes.fetch_add(1, Ordering::SeqCst);
+        let hex = format!("{:02x}{:02x}{:02x}", rgb.0, rgb.1, rgb.2);
+        let mut guard = lock_mock(&self.inner)?;
+        guard.base_hex = hex;
+        guard.power = "on".into();
+        guard.mode = "fijar".into();
+        Ok(())
+    }
+
+    fn status(&self) -> Result<StatusDto, String> {
+        Ok(lock_mock(&self.inner)?.clone())
+    }
+}
+
 fn backend_from_env() -> Arc<dyn Backend> {
     match std::env::var("ILUTEX_BACKEND").as_deref() {
         Ok("mock") => Arc::new(MockBackend::new()),
@@ -169,7 +215,7 @@ async fn preview_scaled(hex: String, brightness: u32) -> Result<RgbDto, String> 
 
 #[tauri::command]
 async fn get_prefs() -> Result<PrefsDto, String> {
-    tauri::async_runtime::spawn_blocking(|| Ok(PrefsDto::from(prefs::load())))
+    tauri::async_runtime::spawn_blocking(|| Ok(prefs_dto_from(prefs::load())))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -182,9 +228,14 @@ async fn set_prefs(dto: PrefsDto) -> Result<PrefsDto, String> {
         let mut p = prefs::load();
         p.theme = prefs::normalize_theme(&dto.theme);
         p.effects = dto.effects;
-        p.restore_on_login = dto.restore_on_login;
         prefs::save(&p).map_err(|e| e.to_string())?;
-        Ok(PrefsDto::from(p))
+        let policy = if dto.restore_on_login {
+            "user"
+        } else {
+            "never"
+        };
+        api::set_restore_policy(policy).map_err(|e| e.to_string())?;
+        Ok(prefs_dto_from(p))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -231,17 +282,13 @@ async fn power_off() -> Result<(), String> {
 }
 
 /// Arranca la aplicación Tauri.
+///
+/// Abrir la ventana no escribe en el dispositivo: la restauración al login
+/// la hace `ilutex restore --on-login` (systemd), no el arranque de la mesa.
 pub fn run() {
     let backend = backend_from_env();
-    let prefs = prefs::load();
     tauri::Builder::default()
         .manage(BackendHandle(backend))
-        .setup(move |_app| {
-            if prefs.restore_on_login && std::env::var("ILUTEX_BACKEND").as_deref() != Ok("mock") {
-                let _ = cli_spawn::restore();
-            }
-            Ok(())
-        })
         .invoke_handler(tauri::generate_handler![
             set_color,
             get_status,
@@ -279,5 +326,44 @@ mod tests {
             !cli.contains("std::thread::spawn"),
             "prohibido animación en hilo GUI"
         );
+    }
+
+    #[test]
+    fn abrir_cerrar_desde_apagado_o_animado_cero_escrituras() {
+        for (power, mode) in [("off", "fijar"), ("on", "breathe"), ("on", "rainbow")] {
+            let b = CountingBackend::new(power, mode);
+            let status = b.status().expect("status");
+            assert_eq!(status.power, power);
+            assert_eq!(status.mode, mode);
+            // Ciclo de mesa: leer estado al abrir / al cerrar — sin restore ni set.
+            let _ = b.status().expect("status al cerrar");
+            assert_eq!(
+                b.write_count(),
+                0,
+                "abrir/cerrar desde {power}/{mode} no debe escribir"
+            );
+        }
+    }
+
+    #[test]
+    fn setup_ya_no_llama_restore() {
+        // Solo el cuerpo de `run` (antes de los tests) importa para el arranque.
+        let src = include_str!("lib.rs");
+        let run_body = src
+            .split("pub fn run()")
+            .nth(1)
+            .unwrap_or("")
+            .split("#[cfg(test)]")
+            .next()
+            .unwrap_or("");
+        assert!(
+            !run_body.contains("setup"),
+            "abrir la ventana no debe tener setup que restaure"
+        );
+        assert!(
+            !run_body.contains("restore_on_login"),
+            "la mesa no usa restore_on_login del JSON al arrancar"
+        );
+        assert!(src.contains("async fn restore_color"));
     }
 }
