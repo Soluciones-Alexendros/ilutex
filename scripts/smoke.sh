@@ -337,5 +337,12 @@ case "$deb_out" in
     ;;
 esac
 
+# npm installWriterLock: sin éxito falso si falla un paso; udev ≠ candado.
+if node "${REPO_DIR}/scripts/test-npm-writer-lock.js"; then
+  ok "npm writer lock (H17)"
+else
+  bad "npm writer lock (H17)"
+fi
+
 if [ "$fail" -ne 0 ]; then say "SMOKE: fallos detectados"; exit 1; fi
 say "SMOKE: todo bien"
