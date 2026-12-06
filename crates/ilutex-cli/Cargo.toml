@@ -26,7 +26,7 @@ maintainer = "Alexendros <operaciones@alexendros.dev>"
 copyright = "2026, Alexendros"
 license-file = ["../../LICENSE", "4"]
 revision = "1"
-depends = "libwebkit2gtk-4.1-0, libgtk-3-0"
+depends = "libc6 (>= 2.39), libwebkit2gtk-4.1-0, libgtk-3-0"
 recommends = "libayatana-appindicator3-1"
 section = "utils"
 priority = "optional"
