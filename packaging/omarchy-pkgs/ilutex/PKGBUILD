@@ -1,4 +1,6 @@
 # Maintainer: Alexendros <operaciones@alexendros.dev>
+# shellcheck shell=bash
+# shellcheck disable=SC2034,SC2154
 
 pkgname=ilutex
 pkgver=4.0.0
@@ -13,6 +15,7 @@ optdepends=('libayatana-appindicator: tray SNI host')
 conflicts=('keybackcon' 'kbd-rgb')
 replaces=('keybackcon' 'kbd-rgb')
 source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
+# Checksum del tarball del tag: pendiente hasta que exista v4.0.0 (PR16).
 sha256sums=('SKIP')
 
 _src_root() {
@@ -34,34 +37,7 @@ build() {
 
 package() {
   _src_root
-
-  install -Dm755 target/release/ilutex "$pkgdir/usr/bin/ilutex"
-  install -Dm755 target/release/ilutex-gui "$pkgdir/usr/bin/ilutex-gui"
-  install -Dm755 target/release/ilutex-gui-tray "$pkgdir/usr/bin/ilutex-gui-tray"
-
-  install -d "$pkgdir/usr/share/applications"
-  sed 's|^Exec=ilutex-gui$|Exec=/usr/bin/ilutex-gui|' \
-    packaging/desktop/ilutex.desktop \
-    > "$pkgdir/usr/share/applications/ilutex.desktop"
-  install -Dm644 assets/icons/ilutex.svg \
-    "$pkgdir/usr/share/icons/hicolor/scalable/apps/ilutex.svg"
-
-  install -Dm644 packaging/glib/org.alexendros.ilutex.gschema.xml \
-    "$pkgdir/usr/share/glib-2.0/schemas/org.alexendros.ilutex.gschema.xml"
-
-  install -Dm644 packaging/udev/70-ilutex.rules \
-    "$pkgdir/usr/lib/udev/rules.d/70-ilutex.rules"
-  install -Dm644 packaging/sysusers.d/ilutex.conf \
-    "$pkgdir/usr/lib/sysusers.d/ilutex.conf"
-  install -Dm644 packaging/tmpfiles.d/ilutex.conf \
-    "$pkgdir/usr/lib/tmpfiles.d/ilutex.conf"
-
-  install -Dm644 packaging/systemd/ilutex.service \
-    "$pkgdir/usr/lib/systemd/user/ilutex.service"
-  install -Dm644 packaging/systemd/ilutex-animation@.service \
-    "$pkgdir/usr/lib/systemd/user/ilutex-animation@.service"
-  install -Dm644 packaging/systemd/ilutex-tray.service \
-    "$pkgdir/usr/lib/systemd/user/ilutex-tray.service"
-
-  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/${pkgname}/LICENSE"
+  # shellcheck disable=SC1091  # ruta relativa al cwd de package(), no al PKGBUILD
+  . packaging/install-system-files.sh
+  ilutex_install_system_files . "$pkgdir"
 }

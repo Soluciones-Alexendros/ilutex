@@ -126,7 +126,17 @@ if [ -n "$RELEASE_TAG" ]; then
   export ILUTEX_RELEASE_DIR
 fi
 
-# Offline: solo CLI/root (sin GUI).
+# Preflight del tarball: antes de sudo, cargo, pnpm o copiar al host.
+if [ -n "${ILUTEX_RELEASE_DIR:-}" ]; then
+  # shellcheck source=scripts/release-tree.sh
+  . "${SCRIPTS_DIR}/release-tree.sh"
+  if ! check_release_tree "${ILUTEX_RELEASE_DIR}"; then
+    echo "error: el árbol de release no cumple el contrato; no se instala" >&2
+    exit 2
+  fi
+fi
+
+# Offline: solo CLI/root (sin GUI). Relativa → sale 2 sin tocar el host.
 if [ -n "${ILUTEX_ROOT:-}" ]; then
   case "$ILUTEX_ROOT" in
     /*)
@@ -134,8 +144,8 @@ if [ -n "${ILUTEX_ROOT:-}" ]; then
       exit $?
       ;;
     *)
-      echo "    aviso: ILUTEX_ROOT debe ser absoluta; se ignora" >&2
-      unset ILUTEX_ROOT
+      echo "error: ILUTEX_ROOT debe ser una ruta absoluta (recibido: ${ILUTEX_ROOT})" >&2
+      exit 2
       ;;
   esac
 fi
