@@ -15,8 +15,7 @@ optdepends=('libayatana-appindicator: tray SNI host')
 conflicts=('keybackcon' 'kbd-rgb')
 replaces=('keybackcon' 'kbd-rgb')
 source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
-# Checksum del tarball del tag: pendiente hasta que exista v4.0.0 (PR16).
-sha256sums=('SKIP')
+sha256sums=('cf58bcad30db8546212449dc0b1bcc3aef32e3c3ccdacb8e644030f7251a3b45')
 
 _src_root() {
   local dir
