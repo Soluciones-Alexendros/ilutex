@@ -589,6 +589,12 @@ mod tests {
 
     #[test]
     fn find_sin_aero_x16_es_not_found_o_hidraw() {
+        // Serializa entorno: otros tests pueden dejar ILUTEX_HID_SIGNATURE=""
+        // y Lamp::find() devolvería InvalidInput en lugar de NotFound.
+        let mut env = crate::EnvGuard::lock();
+        env.remove(ENV_HID_SIGNATURE);
+        env.remove(ENV_VID);
+        env.remove(ENV_PID);
         // En CI sin el teclado: NotFound (cubre el barrido de sysfs). Con
         // hardware real: Ok bajo /dev/hidraw*. Ambos cierran el camino.
         match Lamp::find() {

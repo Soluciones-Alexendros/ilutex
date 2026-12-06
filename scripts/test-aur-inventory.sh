@@ -47,12 +47,12 @@ else
   bad ".SRCINFO desalineado"
 fi
 
-# Omarchy puede seguir en SKIP + nota hasta su propio canal; AUR ya no.
-if ! grep -q "sha256sums=('SKIP')" "$aur" \
+if grep -qE "^sha256sums=\\('[a-f0-9]{64}'\\)\$" "$oma" \
+  && ! grep -q "sha256sums=('SKIP')" "$aur" \
+  && ! grep -q "sha256sums=('SKIP')" "$oma" \
   && ! grep -qi 'checksum.*pendiente' "$aur" \
-  && grep -q 'Checksum del tarball del tag: pendiente' "$oma" \
-  && grep -q "sha256sums=('SKIP')" "$oma"; then
-  pass "AUR con checksum real; Omarchy aún SKIP pendiente"
+  && ! grep -qi 'checksum.*pendiente' "$oma"; then
+  pass "AUR y Omarchy con sha256 del tag (sin SKIP)"
 else
   bad "estado de checksum AUR/Omarchy inconsistente"
 fi

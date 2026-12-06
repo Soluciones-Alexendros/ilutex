@@ -31,8 +31,8 @@ makepkg --verifysource          # en el directorio de la receta
 # 4. PR a omacom/omarchy-pkgs desde un fork.
 ```
 
-`sha256sums` lleva `SKIP` hasta que exista el tag: es el único hueco de la
-receta y lo rellena `updpkgsums`. Un PR con `SKIP` no publica.
+`sha256sums` del tarball del tag `v4.0.0` va en la receta; recalcúlalo con
+`updpkgsums` si regeneras el tag. Un PR con `SKIP` no publica.
 
 Sin guion de instalación a propósito: pacman ya dispara `systemd-sysusers`,
 `systemd-tmpfiles` y la recarga de udev con lo que el paquete deja en
