@@ -11,11 +11,13 @@ use crate::color::Rgb;
 pub const DEVICE_SIGNATURE: &[u8] = &[0x05, 0x59, 0x09, 0x01, 0xA1, 0x01];
 /// Variable de entorno para sobrescribir la firma HID: `ILUTEX_HID_SIGNATURE`
 /// (hex string, ej: 05590901a101).
-const ENV_HID_SIGNATURE: &str = "ILUTEX_HID_SIGNATURE";
+pub(crate) const ENV_HID_SIGNATURE: &str = "ILUTEX_HID_SIGNATURE";
 
 /// Devuelve la firma del dispositivo a usar.
-/// Lee `ILUTEX_HID_SIGNATURE` (hex string) si esta definida; si no, usa `DEVICE_SIGNATURE`.
-/// Formato aceptado: hex con o sin prefijo 0x, longitud par.
+/// Lee `ILUTEX_HID_SIGNATURE` (hex string) si esta definida y es hex válido no
+/// vacío; si no, usa `DEVICE_SIGNATURE`. El detector no usa este fallback: exige
+/// un `DeviceProfile` validado antes del barrido.
+/// Formato aceptado: hex ASCII con o sin prefijo 0x, longitud par y no vacía.
 pub fn device_signature() -> Vec<u8> {
     std::env::var(ENV_HID_SIGNATURE)
         .ok()
@@ -23,9 +25,21 @@ pub fn device_signature() -> Vec<u8> {
         .unwrap_or_else(|| DEVICE_SIGNATURE.to_vec())
 }
 
-/// Parsea hex string a `Vec<u8>`. Acepta prefijo `0x` opcional.
-fn parse_hex(s: &str) -> Result<Vec<u8>, &'static str> {
-    let s = s.strip_prefix("0x").unwrap_or(s);
+/// Parsea hex string a `Vec<u8>`. Acepta prefijo `0x`/`0X` opcional.
+///
+/// Rechaza cadena vacía, longitud impar, bytes no ASCII y dígitos no hex.
+/// Solo indexa por bytes tras comprobar `is_ascii()`, así no paniquea con UTF-8.
+pub(crate) fn parse_hex(s: &str) -> Result<Vec<u8>, &'static str> {
+    let s = s
+        .strip_prefix("0x")
+        .or_else(|| s.strip_prefix("0X"))
+        .unwrap_or(s);
+    if s.is_empty() {
+        return Err("firma vacía");
+    }
+    if !s.is_ascii() {
+        return Err("firma no ASCII");
+    }
     if !s.len().is_multiple_of(2) {
         return Err("longitud impar");
     }
@@ -316,56 +330,47 @@ mod tests {
 }
 
 #[cfg(test)]
+mod parse_hex_tests {
+    use super::*;
+
+    #[test]
+    fn parse_hex_rechaza_vacia_impar_no_ascii_y_no_hex() {
+        assert_eq!(parse_hex("").unwrap_err(), "firma vacía");
+        assert_eq!(parse_hex("0x").unwrap_err(), "firma vacía");
+        assert_eq!(parse_hex("abc").unwrap_err(), "longitud impar");
+        assert_eq!(parse_hex("ññ").unwrap_err(), "firma no ASCII");
+        assert_eq!(parse_hex("gg").unwrap_err(), "hex invalido");
+        assert_eq!(parse_hex("0559").unwrap(), vec![0x05, 0x59]);
+        assert_eq!(parse_hex("0X0559").unwrap(), vec![0x05, 0x59]);
+    }
+}
+
+#[cfg(test)]
 mod device_signature_tests {
     use super::*;
 
     #[test]
     fn device_signature_override_env_var() {
-        // Test que verifica que la variable de entorno ILUTEX_HID_SIGNATURE
-        // sobrescribe la firma por defecto.
-        // Usamos TEST_ENV_LOCK para serializar el acceso al entorno.
-        let _guard = crate::TEST_ENV_LOCK
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // Helper con fallback: el detector usa DeviceProfile::from_env (estricto).
+        let mut env = crate::EnvGuard::lock();
 
-        // Test 1: sin env var -> valor por defecto
-        unsafe {
-            std::env::remove_var("ILUTEX_HID_SIGNATURE");
-        }
-        let default = device_signature();
-        assert_eq!(default, DEVICE_SIGNATURE.to_vec());
+        env.remove(ENV_HID_SIGNATURE);
+        assert_eq!(device_signature(), DEVICE_SIGNATURE.to_vec());
 
-        // Test 2: con env var válido (hex sin 0x)
-        unsafe {
-            std::env::set_var("ILUTEX_HID_SIGNATURE", "05590901a101");
-        }
-        let overridden = device_signature();
-        assert_eq!(overridden, vec![0x05, 0x59, 0x09, 0x01, 0xA1, 0x01]);
+        env.set(ENV_HID_SIGNATURE, "05590901a101");
+        assert_eq!(device_signature(), vec![0x05, 0x59, 0x09, 0x01, 0xA1, 0x01]);
 
-        // Test 3: con env var con prefijo 0x
-        unsafe {
-            std::env::set_var("ILUTEX_HID_SIGNATURE", "0x05590901a101");
-        }
-        let overridden2 = device_signature();
-        assert_eq!(overridden2, vec![0x05, 0x59, 0x09, 0x01, 0xA1, 0x01]);
+        env.set(ENV_HID_SIGNATURE, "0x05590901a101");
+        assert_eq!(device_signature(), vec![0x05, 0x59, 0x09, 0x01, 0xA1, 0x01]);
 
-        // Test 4: env var inválido (longitud impar) -> fallback a default
-        unsafe {
-            std::env::set_var("ILUTEX_HID_SIGNATURE", "abc");
-        }
-        let fallback = device_signature();
-        assert_eq!(fallback, DEVICE_SIGNATURE.to_vec());
+        // Inválidos (impar, no hex, vacía) → fallback del helper.
+        env.set(ENV_HID_SIGNATURE, "abc");
+        assert_eq!(device_signature(), DEVICE_SIGNATURE.to_vec());
+        env.set(ENV_HID_SIGNATURE, "gggggg");
+        assert_eq!(device_signature(), DEVICE_SIGNATURE.to_vec());
+        env.set(ENV_HID_SIGNATURE, "");
+        assert_eq!(device_signature(), DEVICE_SIGNATURE.to_vec());
 
-        // Test 5: env var inválido (no hex) -> fallback a default
-        unsafe {
-            std::env::set_var("ILUTEX_HID_SIGNATURE", "gggggg");
-        }
-        let fallback2 = device_signature();
-        assert_eq!(fallback2, DEVICE_SIGNATURE.to_vec());
-
-        // Restaurar
-        unsafe {
-            std::env::remove_var("ILUTEX_HID_SIGNATURE");
-        }
+        env.remove(ENV_HID_SIGNATURE);
     }
 }
