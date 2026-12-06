@@ -83,9 +83,10 @@ Los fallos viajan como `error::Error { Usage, Invalid, Io }` (`Display` +
 `std::error::Error` + `From<io::Error>`) y `color::ColorError` conserva el
 mensaje del color. Motivo: mantener la identidad de cero dependencias
 (ADR 2) que `clap`/`thiserror` romperían, con el mismo texto en español y los
-mismos códigos de salida (**0** ayuda pedida / éxito, **2** uso incorrecto,
-**1** error de ejecución). La ayuda solicitada (`--help` / `help`) deja de
-salir con 2 (H-23).
+mismos códigos de salida (**0** ayuda pedida / éxito, **2** uso incorrecto
+o valor inválido (`Usage` / `Invalid`), **1** error de ejecución). La ayuda
+solicitada (`--help` / `help`) deja de salir con 2 (H-23); `set zzzzzz` y
+afines pasan a 2 (H13).
 
 ## 8. Protocolo centralizado en `src/protocol.rs`
 Los bytes del cable (firma `05 59 09 01 A1 01`, IDs 1/5/6, longitudes 23/10

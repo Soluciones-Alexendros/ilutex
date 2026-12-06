@@ -1,7 +1,8 @@
 //! Modelo estructurado de comandos y despacho del CLI.
 //!
 //! `parse` valida los argumentos y `run` despacha a los `cmd_*`. Códigos de
-//! salida: 0 éxito (incluida ayuda pedida), 2 uso incorrecto, 1 error.
+//! salida: 0 éxito (incluida ayuda pedida), 2 uso incorrecto o valor inválido,
+//! 1 error de ejecución (dispositivo, I/O, candado).
 //! Cambiar color detiene la animación; el brillo no (ADR 4 / contrato).
 
 use std::io::{self, Write};
@@ -370,12 +371,9 @@ fn json_escape(s: &str) -> String {
 }
 
 fn cmd_set(c: Rgb) -> Result<(), Error> {
-    require_writer_clear()?;
-    let (_, pct) = state::load_state()?;
-    with_hid_write(|| {
-        state::apply(&mut Lamp::open()?, c, pct)?;
-        Ok(())
-    })
+    // Un solo camino: brillo leído bajo el candado (H10 / `api::set_color`).
+    crate::api::set_color(c)?;
+    Ok(())
 }
 
 fn cmd_off() -> Result<(), Error> {
@@ -517,15 +515,24 @@ fn cmd_stop() -> Result<(), Error> {
     Ok(())
 }
 
+/// Código de salida del CLI para un error ya listo (H13: `Invalid` → 2).
+pub(crate) fn exit_code(err: &Error) -> i32 {
+    match err {
+        Error::Usage | Error::Invalid(_) => 2,
+        Error::Io(_) => 1,
+    }
+}
+
 /// Punto de entrada: traduce el resultado a stderr y al código de salida
-/// (2 para uso, 1 para el resto).
+/// (2 para uso o valor inválido, 1 para fallos de ejecución).
 pub fn main() {
     match run() {
         Ok(()) => {}
         Err(Error::Usage) => usage(),
         Err(e) => {
+            let code = exit_code(&e);
             let _ = writeln!(io::stderr(), "{BIN}: {e}");
-            std::process::exit(1);
+            std::process::exit(code);
         }
     }
 }
@@ -793,6 +800,157 @@ mod tests {
         assert_eq!(
             final_brightness, 70,
             "KBC-03: ambos exit 0 → brillo 70; códigos A={code_a:?} B={code_b:?}"
+        );
+    }
+
+    /// Hijo H10: `set` verde; cede antes del candado para que el brillo gane.
+    #[test]
+    fn h10_set_color_hijo() {
+        if std::env::var_os("ILUTEX_SET_CHILD").is_none() {
+            return;
+        }
+        match cmd_set((0, 255, 0)) {
+            Ok(()) => std::process::exit(0),
+            Err(e) => {
+                if let Ok(go) = std::env::var("ILUTEX_H10_PRE_LOCK") {
+                    let err =
+                        PathBuf::from(go).with_file_name(format!("err-{}", std::process::id()));
+                    let _ = fs::write(&err, format!("set hijo: {e}\n"));
+                }
+                eprintln!("set hijo: {e}");
+                let _ = std::io::Write::flush(&mut std::io::stderr());
+                std::process::exit(1);
+            }
+        }
+    }
+
+    /// Hijo H10: fija brillo absoluto 80 con transporte falso.
+    #[test]
+    fn h10_brightness_set_hijo() {
+        if std::env::var_os("ILUTEX_BRIGHTNESS_SET_CHILD").is_none() {
+            return;
+        }
+        match cmd_brightness(BrightnessChange::Set(80)) {
+            Ok(()) => std::process::exit(0),
+            Err(e) => {
+                eprintln!("brightness set hijo: {e}");
+                let _ = std::io::Write::flush(&mut std::io::stderr());
+                std::process::exit(1);
+            }
+        }
+    }
+
+    /// H10: brillo confirmado entre clear y candado; `set` lee el pct bajo el
+    /// candado y conserva color nuevo + último brillo (80).
+    #[test]
+    fn h10_set_y_brillo_bajo_candado_conservan_color_y_pct() {
+        let (root, state_home, _env) = tmp_brightness_env("h10");
+        let runtime = root.join("runtime");
+        let barrier_dir = root.join("barrier");
+        fs::create_dir_all(&barrier_dir).unwrap();
+        let go = barrier_dir.join("go");
+        let fake_hid = root.join("fake-hid.log");
+
+        let st = state::PersistedState {
+            base_color: (255, 120, 0),
+            brightness: 50,
+            mode: "fijar".into(),
+            power: "on".into(),
+            ..Default::default()
+        };
+        state::save_persisted(&st).unwrap();
+
+        // SAFETY: TEST_ENV_LOCK vía BrightnessEnv.
+        unsafe {
+            std::env::set_var("ILUTEX_FAKE_HID", &fake_hid);
+        }
+
+        let mut set_cmd = std::process::Command::new(std::env::current_exe().unwrap());
+        set_cmd
+            .args(["--exact", "cli::tests::h10_set_color_hijo"])
+            .env("ILUTEX_SET_CHILD", "1")
+            .env("ILUTEX_H10_PRE_LOCK", &go)
+            .env("ILUTEX_FAKE_HID", &fake_hid)
+            .env("XDG_STATE_HOME", &state_home)
+            .env("XDG_RUNTIME_DIR", &runtime)
+            .env_remove("RUST_TEST_THREADS")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        if let Ok(lock) = std::env::var("ILUTEX_WRITER_LOCK") {
+            set_cmd.env("ILUTEX_WRITER_LOCK", lock);
+        }
+        let set_child = set_cmd.spawn().expect("hijo set");
+
+        let ready_deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let ready = fs::read_dir(&barrier_dir)
+                .unwrap()
+                .filter_map(Result::ok)
+                .any(|e| e.file_name().to_string_lossy().starts_with("set-ready-"));
+            if ready {
+                break;
+            }
+            assert!(
+                Instant::now() < ready_deadline,
+                "timeout esperando set-ready H10"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+
+        // Brillo mientras `set` cede antes del candado.
+        let mut bright_cmd = std::process::Command::new(std::env::current_exe().unwrap());
+        bright_cmd
+            .args(["--exact", "cli::tests::h10_brightness_set_hijo"])
+            .env("ILUTEX_BRIGHTNESS_SET_CHILD", "1")
+            .env("ILUTEX_FAKE_HID", &fake_hid)
+            .env("XDG_STATE_HOME", &state_home)
+            .env("XDG_RUNTIME_DIR", &runtime)
+            .env_remove("RUST_TEST_THREADS")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        if let Ok(lock) = std::env::var("ILUTEX_WRITER_LOCK") {
+            bright_cmd.env("ILUTEX_WRITER_LOCK", lock);
+        }
+        let bright_out = bright_cmd.output().expect("hijo brillo");
+        assert_eq!(
+            bright_out.status.code(),
+            Some(0),
+            "bright stderr: {}",
+            String::from_utf8_lossy(&bright_out.stderr)
+        );
+        assert_eq!(state::load_persisted().unwrap().brightness, 80);
+
+        fs::write(&go, b"go\n").unwrap();
+        let set_out = set_child.wait_with_output().expect("wait set");
+        let after = state::load_persisted().unwrap();
+        let fake_log = fs::read_to_string(&fake_hid).unwrap_or_default();
+        let err_files: String = fs::read_dir(&barrier_dir)
+            .into_iter()
+            .flatten()
+            .filter_map(Result::ok)
+            .filter(|e| e.file_name().to_string_lossy().starts_with("err-"))
+            .filter_map(|e| fs::read_to_string(e.path()).ok())
+            .collect();
+
+        unsafe {
+            std::env::remove_var("ILUTEX_FAKE_HID");
+        }
+        let _ = fs::remove_dir_all(&root);
+
+        assert_eq!(
+            set_out.status.code(),
+            Some(0),
+            "set\nstderr: {}\nerrfiles: {err_files}\nfake: {fake_log}",
+            String::from_utf8_lossy(&set_out.stderr)
+        );
+        assert_eq!(after.base_color, (0, 255, 0), "color nuevo bajo candado");
+        assert_eq!(
+            after.brightness, 80,
+            "último brillo confirmado; fake={fake_log}"
+        );
+        assert!(
+            !fake_log.is_empty(),
+            "el transporte falso debe registrar escrituras"
         );
     }
 
@@ -1076,5 +1234,156 @@ mod tests {
         assert_eq!(json_escape("/dev/hidraw0"), "/dev/hidraw0");
         assert_eq!(json_escape("a\"b\\c"), "a\\\"b\\\\c");
         assert_eq!(json_escape("a\u{1}b"), "a\\u0001b");
+    }
+
+    /// H13: `Usage` e `Invalid` → 2; I/O (dispositivo) → 1.
+    #[test]
+    fn h13_exit_code_usage_invalid_y_io() {
+        assert_eq!(exit_code(&Error::Usage), 2);
+        assert_eq!(exit_code(&Error::Invalid("color".into())), 2);
+        assert_eq!(exit_code(&Error::Invalid("brillo oops".into())), 2);
+        assert_eq!(
+            exit_code(&Error::Io(io::Error::new(
+                io::ErrorKind::NotFound,
+                "dispositivo ausente"
+            ))),
+            1
+        );
+    }
+
+    /// H13 in-process: parse Invalid → mismo mapa que `main` (exit 2 + prefijo).
+    #[test]
+    fn h13_invalid_desde_parse_sale_2_como_main() {
+        for argv in [
+            &["set", "zzzzzz"][..],
+            &["brightness", "oops"],
+            &["animation", "bad"],
+            &["set"],
+            &["brightness", "+x"],
+            &["brightness", "-x"],
+        ] {
+            let err = match parse(&args(argv)) {
+                Err(e @ Error::Invalid(_)) => e,
+                Err(e) => panic!("se esperaba Invalid para {argv:?}, obtuvo {e}"),
+                Ok(_) => panic!("se esperaba Invalid para {argv:?}"),
+            };
+            assert_eq!(exit_code(&err), 2, "argv={argv:?}");
+            // Mismo formato de stderr que el brazo Err(e) de `main`.
+            let line = format!("{BIN}: {err}");
+            assert!(
+                line.starts_with(&format!("{BIN}: ")),
+                "stderr simulado: {line}"
+            );
+            assert_ne!(err.to_string(), "");
+        }
+    }
+
+    /// H10 in-process: `cmd_set` delega en `api::set_color` bajo candado + `FAKE_HID`.
+    #[test]
+    fn h10_cmd_set_bajo_candado_con_fake_hid() {
+        let (root, _state_home, _env) = tmp_brightness_env("h10-cmd");
+        let fake_hid = root.join("fake-hid.log");
+        let st = state::PersistedState {
+            base_color: (255, 120, 0),
+            brightness: 55,
+            mode: "fijar".into(),
+            power: "on".into(),
+            ..Default::default()
+        };
+        state::save_persisted(&st).unwrap();
+        // SAFETY: BrightnessEnv ya toma TEST_ENV_LOCK.
+        unsafe {
+            std::env::set_var("ILUTEX_FAKE_HID", &fake_hid);
+        }
+        cmd_set((10, 20, 30)).expect("cmd_set con FAKE_HID");
+        let after = state::load_persisted().unwrap();
+        assert_eq!(after.base_color, (10, 20, 30));
+        assert_eq!(after.brightness, 55);
+        let log = fs::read_to_string(&fake_hid).unwrap_or_default();
+        assert!(!log.is_empty(), "FAKE_HID debe registrar el set");
+        unsafe {
+            std::env::remove_var("ILUTEX_FAKE_HID");
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// Hijo que aplica el mismo mapa de salida que `main` (sin `usage()`).
+    #[test]
+    fn h13_exit_codes_hijo() {
+        let Ok(mode) = std::env::var("ILUTEX_EXIT_CHILD") else {
+            return;
+        };
+        let err = match mode.as_str() {
+            "invalid-set" => match parse(&args(&["set", "zzzzzz"])) {
+                Err(e) => e,
+                Ok(_) => panic!("se esperaba Invalid"),
+            },
+            "invalid-bright" => match parse(&args(&["brightness", "oops"])) {
+                Err(e) => e,
+                Ok(_) => panic!("se esperaba Invalid"),
+            },
+            "invalid-anim" => match parse(&args(&["animation", "bad"])) {
+                Err(e) => e,
+                Ok(_) => panic!("se esperaba Invalid"),
+            },
+            "usage" => match parse(&args(&["desconocido"])) {
+                Err(e) => e,
+                Ok(_) => panic!("se esperaba Usage"),
+            },
+            "device" => Error::Io(io::Error::new(
+                io::ErrorKind::NotFound,
+                "no se encontró un LampArray admitido",
+            )),
+            other => panic!("modo hijo desconocido: {other}"),
+        };
+        let _ = writeln!(io::stderr(), "{BIN}: {err}");
+        std::process::exit(exit_code(&err));
+    }
+
+    fn spawn_exit_hijo(mode: &str) -> std::process::Output {
+        std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "cli::tests::h13_exit_codes_hijo"])
+            .env("ILUTEX_EXIT_CHILD", mode)
+            .env_remove("RUST_TEST_THREADS")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .output()
+            .expect("hijo H13")
+    }
+
+    #[test]
+    fn h13_procesos_invalid_y_usage_salen_2_device_1() {
+        for mode in ["invalid-set", "invalid-bright", "invalid-anim", "usage"] {
+            let out = spawn_exit_hijo(mode);
+            assert_eq!(
+                out.status.code(),
+                Some(2),
+                "modo={mode}\nstderr={}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            assert!(
+                String::from_utf8_lossy(&out.stderr).contains(BIN),
+                "stderr debe nombrar el binario: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+        }
+        let device = spawn_exit_hijo("device");
+        assert_eq!(
+            device.status.code(),
+            Some(1),
+            "stderr={}",
+            String::from_utf8_lossy(&device.stderr)
+        );
+    }
+
+    #[test]
+    fn h13_ayuda_pedida_sale_0() {
+        assert!(matches!(parse(&args(&["--help"])), Ok(Command::Help)));
+        assert!(matches!(parse(&args(&["-V"])), Ok(Command::Version)));
+        // Éxito de despacho sin hardware: Help/Version no abren el dispositivo.
+        match parse(&args(&["help"])).unwrap() {
+            Command::Help => {}
+            _ => panic!("help"),
+        }
     }
 }

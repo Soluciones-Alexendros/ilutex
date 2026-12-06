@@ -170,9 +170,21 @@ pub trait HidTransport {
 }
 
 /// Transporte real sobre `/dev/hidrawN` (único punto con ioctl FFI).
+///
+/// En tests, `ILUTEX_FAKE_HID` apunta a un fichero de registro y evita ioctl.
 pub struct HidRaw {
-    file: fs::File,
-    path: PathBuf,
+    inner: HidRawInner,
+}
+
+enum HidRawInner {
+    Device {
+        file: fs::File,
+        path: PathBuf,
+    },
+    #[cfg(test)]
+    Fake {
+        log: PathBuf,
+    },
 }
 
 impl HidRaw {
@@ -192,70 +204,113 @@ impl HidRaw {
                         ),
                     )
                 })?;
-            Ok(HidRaw { file, path })
+            Ok(HidRaw {
+                inner: HidRawInner::Device { file, path },
+            })
         })
     }
+
+    /// Transporte de pega para tests multiproceso (sin hardware).
+    #[cfg(test)]
+    pub(crate) fn fake(log: PathBuf) -> Self {
+        HidRaw {
+            inner: HidRawInner::Fake { log },
+        }
+    }
+}
+
+#[cfg(test)]
+fn encode_report_hex(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for &b in bytes {
+        out.push(HEX[(b >> 4) as usize] as char);
+        out.push(HEX[(b & 0xf) as usize] as char);
+    }
+    out
 }
 
 impl HidTransport for HidRaw {
     fn get_feature(&mut self, id: u8, len: usize) -> io::Result<Vec<u8>> {
-        let request = hid_ioctl_request(HIDIOCGFEATURE_NR, len)
-            .map_err(|e| report_error(&self.path, "leer", id, &e))?;
-        let mut buf = vec![0u8; len];
-        buf[0] = id;
-        // SAFETY: buffer de `len` bytes; la petición codifica ese `len`.
-        let r = crate::timing::measure("ioctl", || unsafe {
-            ioctl(self.file.as_raw_fd(), request, buf.as_mut_ptr())
-        });
-        if r < 0 {
-            return Err(report_error(
-                &self.path,
-                "leer",
-                id,
-                &io::Error::last_os_error(),
-            ));
+        match &mut self.inner {
+            HidRawInner::Device { file, path } => {
+                let request = hid_ioctl_request(HIDIOCGFEATURE_NR, len)
+                    .map_err(|e| report_error(path, "leer", id, &e))?;
+                let mut buf = vec![0u8; len];
+                buf[0] = id;
+                // SAFETY: buffer de `len` bytes; la petición codifica ese `len`.
+                let r = crate::timing::measure("ioctl", || unsafe {
+                    ioctl(file.as_raw_fd(), request, buf.as_mut_ptr())
+                });
+                if r < 0 {
+                    return Err(report_error(path, "leer", id, &io::Error::last_os_error()));
+                }
+                #[allow(clippy::cast_sign_loss)]
+                let got = r as usize;
+                if got == 0 || got > len {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        format!(
+                            "longitud de informe inválida ({got}) al leer id {id} de {}",
+                            path.display()
+                        ),
+                    ));
+                }
+                buf.truncate(got);
+                if buf.first().copied() != Some(id) {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        format!(
+                            "el informe leído de {} no tiene el id {id} esperado",
+                            path.display()
+                        ),
+                    ));
+                }
+                Ok(buf)
+            }
+            #[cfg(test)]
+            HidRawInner::Fake { .. } => {
+                let mut buf = vec![0u8; len];
+                if !buf.is_empty() {
+                    buf[0] = id;
+                }
+                if id == REPORT_ID_ATTRS && len >= ATTRS_REPORT_LEN {
+                    buf[1] = 1;
+                    buf[2] = 0;
+                }
+                Ok(buf)
+            }
         }
-        #[allow(clippy::cast_sign_loss)]
-        let got = r as usize;
-        if got == 0 || got > len {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!(
-                    "longitud de informe inválida ({got}) al leer id {id} de {}",
-                    self.path.display()
-                ),
-            ));
-        }
-        buf.truncate(got);
-        if buf.first().copied() != Some(id) {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!(
-                    "el informe leído de {} no tiene el id {id} esperado",
-                    self.path.display()
-                ),
-            ));
-        }
-        Ok(buf)
     }
 
     fn set_feature(&mut self, report: &[u8]) -> io::Result<()> {
-        let id = report.first().copied().unwrap_or(0);
-        let request = hid_ioctl_request(HIDIOCSFEATURE_NR, report.len())
-            .map_err(|e| report_error(&self.path, "escribir", id, &e))?;
-        // SAFETY: petición = report.len(); el kernel solo lee el buffer.
-        let r = crate::timing::measure("ioctl", || unsafe {
-            ioctl(self.file.as_raw_fd(), request, report.as_ptr().cast_mut())
-        });
-        if r < 0 {
-            return Err(report_error(
-                &self.path,
-                "escribir",
-                id,
-                &io::Error::last_os_error(),
-            ));
+        match &mut self.inner {
+            HidRawInner::Device { file, path } => {
+                let id = report.first().copied().unwrap_or(0);
+                let request = hid_ioctl_request(HIDIOCSFEATURE_NR, report.len())
+                    .map_err(|e| report_error(path, "escribir", id, &e))?;
+                // SAFETY: petición = report.len(); el kernel solo lee el buffer.
+                let r = crate::timing::measure("ioctl", || unsafe {
+                    ioctl(file.as_raw_fd(), request, report.as_ptr().cast_mut())
+                });
+                if r < 0 {
+                    return Err(report_error(
+                        path,
+                        "escribir",
+                        id,
+                        &io::Error::last_os_error(),
+                    ));
+                }
+                Ok(())
+            }
+            #[cfg(test)]
+            HidRawInner::Fake { log } => {
+                use std::io::Write;
+                let mut f = fs::OpenOptions::new().create(true).append(true).open(log)?;
+                writeln!(f, "{}", encode_report_hex(report))?;
+                Ok(())
+            }
         }
-        Ok(())
     }
 }
 
@@ -364,6 +419,12 @@ impl Lamp<HidRaw> {
 
     /// Localiza, abre y consulta los atributos del dispositivo.
     pub fn open() -> io::Result<Self> {
+        #[cfg(test)]
+        if let Ok(log) = std::env::var("ILUTEX_FAKE_HID") {
+            let mut lamp = Self::with_transport(HidRaw::fake(PathBuf::from(log)));
+            lamp.count = lamp.attrs()?.0.max(1);
+            return Ok(lamp);
+        }
         let path = Self::find()?;
         let mut lamp = Self::with_transport(HidRaw::open(path)?);
         lamp.count = lamp.attrs()?.0.max(1);

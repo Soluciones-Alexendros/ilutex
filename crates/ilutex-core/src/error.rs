@@ -1,5 +1,5 @@
 //! Error del CLI: uso incorrecto, entrada inválida e I/O, con el texto que
-//! `cli::main` imprime (exit 2 para uso, 1 para el resto).
+//! `cli::main` imprime (exit 2 para uso o valor inválido, 1 para I/O).
 
 use std::fmt;
 use std::io;
@@ -9,9 +9,9 @@ use std::io;
 pub enum Error {
     /// Argumentos ausentes o desconocidos (exit 2).
     Usage,
-    /// Entrada inválida con el mensaje ya listo para el usuario.
+    /// Entrada inválida con el mensaje ya listo para el usuario (exit 2).
     Invalid(String),
-    /// Fallo de E/S subyacente.
+    /// Fallo de E/S subyacente (exit 1).
     Io(io::Error),
 }
 
