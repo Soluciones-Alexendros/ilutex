@@ -17,6 +17,7 @@
 | 13 | Exclusión por descriptor y un solo escritor | Aceptada, enmendada | Todo escritor HID toma el mismo `flock` en `/run/ilutex/writer.lock`. Sin daemon. La sesión activa no es una política adicional. |
 | 14 | i18n de la GUI: msgids en inglés, catálogos `es`/`en` | Aceptada | La GUI usa gettext con msgids en inglés; `es.po` traduce y `en.po` es identidad. El CLI Rust no se traduce. |
 | 15 | GUI Tauri enlaza el núcleo como `rlib` | Aceptada (go condicionado) | `ilutex-gui` enlaza `ilutex::api` en proceso; A4/A8 en AERO siguen pendientes para D8/D9. |
+| 16 | Perfil VID/PID/firma validado en el detector | Aceptada | `DeviceProfile` + `parse_hex` rechazan firma vacía/no-hex/no-ASCII; no cambia IDs de informe ni ioctl (ADR 8). |
 
 ## 1. Nombre: `keybackcon` / "Keyboard Backlight Controls"
 **Estado: histórico.** Desde 3.0.0 el producto se llama `ilutex` (binario
@@ -240,3 +241,16 @@ núcleo+CLI; GUI por `rlib` en proceso, sin FFI.
 
 Evidencia pendiente para paridad de producto (no para esta aceptación
 documental): checklist A4/A8 en AERO X16 (`SPIKE.md`).
+
+## 16. Perfil VID/PID/firma validado en el detector
+**Estado: aceptada** (H09 / informe 4.0.0).
+
+El barrido sysfs recibe un `DeviceProfile` (VID, PID, firma) construido y
+validado antes de comparar nodos. `parse_hex` rechaza firma vacía, no ASCII
+o no hex; una firma vacía no llega a `windows(0)` ni a coincidencias
+espurias. Los overrides de entorno (`ILUTEX_VID` / `ILUTEX_PID` /
+`ILUTEX_HID_SIGNATURE`) alimentan ese perfil.
+
+**Alcance acotado:** no cambia IDs de informe (`1`/`5`/`6`), longitudes,
+offsets ni la codificación ioctl de `protocol.rs` (ADR 8). Solo endurece
+la selección del hidraw admitido.

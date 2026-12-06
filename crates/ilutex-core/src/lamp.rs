@@ -8,8 +8,9 @@ use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
 
 use crate::protocol::{
-    autonomous_report, color_report, hid_ioctl_request, parse_attrs, ATTRS_REPORT_LEN,
-    HIDIOCGFEATURE_NR, HIDIOCSFEATURE_NR, REPORT_DESCRIPTOR_SUBPATH, REPORT_ID_ATTRS,
+    autonomous_report, color_report, hid_ioctl_request, parse_attrs, parse_hex, ATTRS_REPORT_LEN,
+    DEVICE_SIGNATURE, ENV_HID_SIGNATURE, HIDIOCGFEATURE_NR, HIDIOCSFEATURE_NR,
+    REPORT_DESCRIPTOR_SUBPATH, REPORT_ID_ATTRS,
 };
 
 // SAFETY: `ioctl` es libc con ABI estable.
@@ -24,14 +25,75 @@ pub const DEVICE_GONE_MSG: &str = "el teclado parece haberse desconectado";
 pub const SUPPORTED_VID: u16 = 0x0414;
 pub const SUPPORTED_PID: u16 = 0x8104;
 /// Variables de entorno para sobrescribir VID/PID.
-#[allow(dead_code)]
 const ENV_VID: &str = "ILUTEX_VID";
-#[allow(dead_code)]
 const ENV_PID: &str = "ILUTEX_PID";
+
+/// Perfil USB + firma de descriptor que el detector admite.
+///
+/// Se construye validado (`validated` / `from_env`) y se pasa al barrido
+/// sysfs; una firma vacía no llega a comparar descriptores.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeviceProfile {
+    /// Vendor ID USB.
+    pub vid: u16,
+    /// Product ID USB.
+    pub pid: u16,
+    /// Firma binaria buscada en el report descriptor (no vacía).
+    pub signature: Vec<u8>,
+}
+
+impl DeviceProfile {
+    /// Perfil por defecto: VID/PID AERO X16 y firma `LampArray`.
+    pub fn supported() -> Self {
+        Self {
+            vid: SUPPORTED_VID,
+            pid: SUPPORTED_PID,
+            signature: DEVICE_SIGNATURE.to_vec(),
+        }
+    }
+
+    /// Construye un perfil; rechaza firma vacía (no altera IDs de informe ni ioctl).
+    pub fn validated(vid: u16, pid: u16, signature: Vec<u8>) -> Result<Self, &'static str> {
+        if signature.is_empty() {
+            return Err("firma vacía");
+        }
+        Ok(Self {
+            vid,
+            pid,
+            signature,
+        })
+    }
+
+    /// Lee `ILUTEX_VID` / `ILUTEX_PID` / `ILUTEX_HID_SIGNATURE`.
+    ///
+    /// VID/PID inválidos caen al valor por defecto. Si la firma de entorno
+    /// está definida, debe ser hex ASCII no vacío; si no, error antes del barrido.
+    pub fn from_env() -> io::Result<Self> {
+        // Sin overrides: perfil acreditado por defecto (mantiene `supported` vivo fuera de tests).
+        if std::env::var_os(ENV_VID).is_none()
+            && std::env::var_os(ENV_PID).is_none()
+            && std::env::var_os(ENV_HID_SIGNATURE).is_none()
+        {
+            return Ok(Self::supported());
+        }
+        let vid = supported_vid();
+        let pid = supported_pid();
+        let signature = match std::env::var(ENV_HID_SIGNATURE) {
+            Ok(raw) => parse_hex(&raw).map_err(|msg| {
+                io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!("{ENV_HID_SIGNATURE}: {msg}"),
+                )
+            })?,
+            Err(_) => DEVICE_SIGNATURE.to_vec(),
+        };
+        Self::validated(vid, pid, signature)
+            .map_err(|msg| io::Error::new(io::ErrorKind::InvalidInput, msg))
+    }
+}
 
 /// Devuelve el VID a usar. Lee `ILUTEX_VID` (hex u16) si esta definida; si no, `SUPPORTED_VID`.
 /// Formato aceptado: hex con o sin prefijo 0x (ej: 0414 o 0x0414).
-#[allow(dead_code)]
 pub fn supported_vid() -> u16 {
     std::env::var(ENV_VID)
         .ok()
@@ -41,7 +103,6 @@ pub fn supported_vid() -> u16 {
 
 /// Devuelve el PID a usar. Lee `ILUTEX_PID` (hex u16) si esta definida; si no, `SUPPORTED_PID`.
 /// Formato aceptado: hex con o sin prefijo 0x (ej: 8104 o 0x8104).
-#[allow(dead_code)]
 pub fn supported_pid() -> u16 {
     std::env::var(ENV_PID)
         .ok()
@@ -50,9 +111,14 @@ pub fn supported_pid() -> u16 {
 }
 
 /// Parsea hex string a u16. Acepta prefijo 0x opcional.
-#[allow(dead_code)]
 fn parse_u16_hex(s: &str) -> Result<u16, &'static str> {
-    let s = s.strip_prefix("0x").unwrap_or(s);
+    let s = s
+        .strip_prefix("0x")
+        .or_else(|| s.strip_prefix("0X"))
+        .unwrap_or(s);
+    if s.is_empty() || !s.is_ascii() {
+        return Err("u16 hex invalido");
+    }
     u16::from_str_radix(s, 16).map_err(|_| "u16 hex invalido")
 }
 
@@ -274,35 +340,51 @@ fn usb_ids_for_hidraw(sys_hidraw: &Path, hidraw_name: &str) -> Option<(u16, u16)
     None
 }
 
-fn matches_supported_profile(sys_hidraw: &Path, hidraw_name: &str) -> bool {
+fn matches_supported_profile(
+    sys_hidraw: &Path,
+    hidraw_name: &str,
+    profile: &DeviceProfile,
+) -> bool {
     match usb_ids_for_hidraw(sys_hidraw, hidraw_name) {
-        Some((vid, pid)) => vid == SUPPORTED_VID && pid == SUPPORTED_PID,
+        Some((vid, pid)) => vid == profile.vid && pid == profile.pid,
         // Sin uevent legible: no escribir informes específicos.
         None => false,
     }
 }
 
-fn lamp_not_found() -> io::Error {
+fn lamp_not_found(profile: &DeviceProfile) -> io::Error {
     io::Error::new(
         io::ErrorKind::NotFound,
-        "no se encontró el dispositivo LampArray admitido (VID 0414 / PID 8104); \
-         ¿está cargada la regla udev? mira con 'ilutex info'",
+        format!(
+            "no se encontró el dispositivo LampArray admitido (VID {:04x} / PID {:04x}); \
+             ¿está cargada la regla udev? mira con 'ilutex info'",
+            profile.vid, profile.pid
+        ),
     )
 }
 
-/// Barrido de `sys_hidraw` (normalmente `/sys/class/hidraw`) buscando firma
-/// `LampArray` y VID/PID admitidos. Inyectable en tests sin sysfs real.
+/// Barrido de `sys_hidraw` (normalmente `/sys/class/hidraw`) buscando el
+/// perfil validado. Inyectable en tests sin sysfs real.
 fn find_in(sys_hidraw: &Path) -> io::Result<PathBuf> {
-    crate::timing::measure_result("sysfs", || find_in_inner(sys_hidraw))
+    crate::timing::measure_result("sysfs", || {
+        let profile = DeviceProfile::from_env()?;
+        find_in_with_profile(sys_hidraw, &profile)
+    })
 }
 
-fn find_in_inner(sys_hidraw: &Path) -> io::Result<PathBuf> {
+fn find_in_with_profile(sys_hidraw: &Path, profile: &DeviceProfile) -> io::Result<PathBuf> {
+    // Firma vacía: no barrer (evita `windows(0)` y coincidencias espurias).
+    if profile.signature.is_empty() {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "firma vacía"));
+    }
     let mut found: Vec<PathBuf> = Vec::new();
     // Sin el directorio (p. ej. contenedores sin sysfs HID) → mismo NotFound
     // con LampArray que el barrido vacío; no filtrar el errno crudo.
     let entries = match fs::read_dir(sys_hidraw) {
         Ok(it) => it,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Err(lamp_not_found()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            return Err(lamp_not_found(profile));
+        }
         Err(e) => return Err(e),
     };
     for e in entries {
@@ -311,19 +393,22 @@ fn find_in_inner(sys_hidraw: &Path) -> io::Result<PathBuf> {
         if !name.starts_with("hidraw") {
             continue;
         }
-        if !matches_supported_profile(sys_hidraw, &name) {
+        if !matches_supported_profile(sys_hidraw, &name, profile) {
             continue;
         }
         let desc = e.path().join(REPORT_DESCRIPTOR_SUBPATH);
         if let Ok(d) = fs::read(&desc) {
-            let sig = crate::protocol::device_signature();
-            if d.windows(sig.len()).any(|w| w == sig.as_slice()) {
+            let sig = profile.signature.as_slice();
+            if d.windows(sig.len()).any(|w| w == sig) {
                 found.push(PathBuf::from(format!("/dev/{name}")));
             }
         }
     }
     found.sort();
-    found.into_iter().next().ok_or_else(lamp_not_found)
+    found
+        .into_iter()
+        .next()
+        .ok_or_else(|| lamp_not_found(profile))
 }
 
 impl Lamp<HidRaw> {
@@ -558,14 +643,17 @@ mod tests {
                 .as_nanos()
         ));
         let _ = fs::remove_dir_all(&missing);
-        let err = find_in(&missing).unwrap_err();
+        let profile = DeviceProfile::supported();
+        let err = find_in_with_profile(&missing, &profile).unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::NotFound, "{err}");
         assert!(err.to_string().contains("LampArray"), "{err}");
+        assert!(err.to_string().contains("0414"), "{err}");
     }
 
     #[test]
     fn find_in_vacio_y_nodos_ajenos_es_not_found() {
         let sys = fixture_sys_hidraw("empty");
+        let profile = DeviceProfile::supported();
         fs::create_dir_all(sys.join("other")).unwrap();
         write_hidraw_node(
             &sys,
@@ -580,21 +668,17 @@ mod tests {
             None,
             Some(crate::protocol::DEVICE_SIGNATURE),
         );
-        let err = find_in(&sys).unwrap_err();
+        let err = find_in_with_profile(&sys, &profile).unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::NotFound, "{err}");
         assert!(err.to_string().contains("LampArray"), "{err}");
+        // VID/PID distinto no se presenta como hardware del perfil admitido.
+        assert!(!matches_supported_profile(&sys, "hidraw0", &profile));
         let _ = fs::remove_dir_all(&sys);
     }
 
     #[test]
     fn find_in_elige_hidraw_con_vid_pid_y_firma() {
-        let _guard = crate::TEST_ENV_LOCK
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        unsafe {
-            std::env::remove_var("ILUTEX_HID_SIGNATURE");
-        }
-
+        let profile = DeviceProfile::supported();
         let sys = fixture_sys_hidraw("match");
         // Candidato válido pero sin firma → se ignora.
         write_hidraw_node(
@@ -617,9 +701,9 @@ mod tests {
         )
         .unwrap();
 
-        let path = find_in(&sys).unwrap();
+        let path = find_in_with_profile(&sys, &profile).unwrap();
         assert_eq!(path, PathBuf::from("/dev/hidraw7"));
-        assert!(matches_supported_profile(&sys, "hidraw7"));
+        assert!(matches_supported_profile(&sys, "hidraw7", &profile));
         assert_eq!(
             usb_ids_for_hidraw(&sys, "hidraw7"),
             Some((SUPPORTED_VID, SUPPORTED_PID))
@@ -629,7 +713,106 @@ mod tests {
     }
 
     #[test]
+    fn find_in_dos_perfiles_distintos_en_sysfs() {
+        let sys = fixture_sys_hidraw("two-profiles");
+        let aero = DeviceProfile::supported();
+        let alt_sig = vec![0x05, 0x59, 0x09, 0x02];
+        let alt = DeviceProfile::validated(0x1234, 0x5678, alt_sig.clone()).unwrap();
+
+        let mut aero_desc = vec![0xaa];
+        aero_desc.extend_from_slice(DEVICE_SIGNATURE);
+        let mut alt_desc = vec![0xbb];
+        alt_desc.extend_from_slice(&alt_sig);
+
+        write_hidraw_node(
+            &sys,
+            "hidraw0",
+            Some("0003:00000414:00008104"),
+            Some(&aero_desc),
+        );
+        write_hidraw_node(
+            &sys,
+            "hidraw1",
+            Some("0003:00001234:00005678"),
+            Some(&alt_desc),
+        );
+
+        assert_eq!(
+            find_in_with_profile(&sys, &aero).unwrap(),
+            PathBuf::from("/dev/hidraw0")
+        );
+        assert_eq!(
+            find_in_with_profile(&sys, &alt).unwrap(),
+            PathBuf::from("/dev/hidraw1")
+        );
+        // El perfil AERO no acredita el nodo del perfil alternativo.
+        assert!(!matches_supported_profile(&sys, "hidraw1", &aero));
+        assert!(matches_supported_profile(&sys, "hidraw1", &alt));
+        let aero_miss = find_in_with_profile(
+            &sys,
+            &DeviceProfile::validated(0x9999, 0x9999, DEVICE_SIGNATURE.to_vec()).unwrap(),
+        )
+        .unwrap_err();
+        assert_eq!(aero_miss.kind(), io::ErrorKind::NotFound);
+        assert!(aero_miss.to_string().contains("9999"), "{aero_miss}");
+        let _ = fs::remove_dir_all(&sys);
+    }
+
+    #[test]
+    fn perfil_rechaza_firma_vacia_y_entradas_invalidas() {
+        assert_eq!(
+            DeviceProfile::validated(1, 2, vec![]).unwrap_err(),
+            "firma vacía"
+        );
+        assert!(DeviceProfile::validated(1, 2, vec![0x05]).is_ok());
+
+        let sys = fixture_sys_hidraw("invalid-profile");
+        write_hidraw_node(
+            &sys,
+            "hidraw0",
+            Some("0003:00000414:00008104"),
+            Some(DEVICE_SIGNATURE),
+        );
+        let empty = DeviceProfile {
+            vid: SUPPORTED_VID,
+            pid: SUPPORTED_PID,
+            signature: Vec::new(),
+        };
+        let err = find_in_with_profile(&sys, &empty).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::InvalidInput, "{err}");
+        assert!(err.to_string().contains("firma vacía"), "{err}");
+
+        let mut env = crate::EnvGuard::lock();
+        env.set(ENV_HID_SIGNATURE, "");
+        let empty_env = DeviceProfile::from_env().unwrap_err();
+        assert_eq!(empty_env.kind(), io::ErrorKind::InvalidInput, "{empty_env}");
+        assert!(empty_env.to_string().contains("firma vacía"), "{empty_env}");
+
+        env.set(ENV_HID_SIGNATURE, "zz");
+        let bad_hex = DeviceProfile::from_env().unwrap_err();
+        assert_eq!(bad_hex.kind(), io::ErrorKind::InvalidInput, "{bad_hex}");
+
+        env.set(ENV_HID_SIGNATURE, "ññ");
+        let non_ascii = DeviceProfile::from_env().unwrap_err();
+        assert_eq!(non_ascii.kind(), io::ErrorKind::InvalidInput, "{non_ascii}");
+        assert!(
+            non_ascii.to_string().contains("no ASCII") || non_ascii.to_string().contains("firma"),
+            "{non_ascii}"
+        );
+
+        env.remove(ENV_HID_SIGNATURE);
+        env.remove(ENV_VID);
+        env.remove(ENV_PID);
+        assert_eq!(
+            DeviceProfile::from_env().unwrap(),
+            DeviceProfile::supported()
+        );
+        let _ = fs::remove_dir_all(&sys);
+    }
+
+    #[test]
     fn usb_ids_rechaza_hid_id_mal_formado() {
+        let profile = DeviceProfile::supported();
         let sys = fixture_sys_hidraw("uevent");
         write_hidraw_node(&sys, "hidraw0", Some("solo-dos:partes"), None);
         assert_eq!(usb_ids_for_hidraw(&sys, "hidraw0"), None);
@@ -637,7 +820,7 @@ mod tests {
         assert_eq!(usb_ids_for_hidraw(&sys, "hidraw1"), None);
         write_hidraw_node(&sys, "hidraw2", Some("0003:00000414:zzzz"), None);
         assert_eq!(usb_ids_for_hidraw(&sys, "hidraw2"), None);
-        assert!(!matches_supported_profile(&sys, "hidraw2"));
+        assert!(!matches_supported_profile(&sys, "hidraw2", &profile));
         let _ = fs::remove_dir_all(&sys);
     }
 
