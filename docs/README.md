@@ -12,6 +12,7 @@
 | [guides/calidad.md](./guides/calidad.md) | Jobs CI, lints y cobertura |
 | [runbooks/dispositivo.md](./runbooks/dispositivo.md) | Teclado no encontrado, udev, animación |
 | [runbooks/empaquetado.md](./runbooks/empaquetado.md) | `.deb`, AUR, tag de release |
+| [runbooks/aceptacion-4.0.0.md](./runbooks/aceptacion-4.0.0.md) | Checklist de aceptación física 4.0.0 (fase 5) |
 | [ROADMAP.md](./ROADMAP.md) | Qué está hecho y qué falta |
 
 Rutas históricas (stubs): [ARCHITECTURE.md](./ARCHITECTURE.md), [DECISIONS.md](./DECISIONS.md), [DEVELOPMENT.md](./DEVELOPMENT.md), [PROTOCOL.md](./PROTOCOL.md), [INDEX.md](./INDEX.md).
