@@ -3,6 +3,7 @@ members = [
   "crates/ilutex-core",
   "crates/ilutex-cli",
   "crates/ilutex-tray",
+  "crates/ilutex-animctl",
   "apps/desktop/src-tauri",
 ]
 resolver = "2"

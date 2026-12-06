@@ -4,12 +4,15 @@ mod cli_spawn;
 
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::Arc;
 
+use ilutex_animctl::AnimationController;
 use ksni::menu::StandardItem;
 use ksni::{MenuItem, Tray, TrayMethods};
 
-#[derive(Debug)]
-struct IlutexTray;
+struct IlutexTray {
+    anim: Arc<AnimationController>,
+}
 
 impl Tray for IlutexTray {
     fn id(&self) -> String {
@@ -29,6 +32,9 @@ impl Tray for IlutexTray {
     }
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
+        let anim_breathe = Arc::clone(&self.anim);
+        let anim_rainbow = Arc::clone(&self.anim);
+        let anim_stop = Arc::clone(&self.anim);
         vec![
             StandardItem {
                 label: "Mesa de luz".into(),
@@ -43,24 +49,25 @@ impl Tray for IlutexTray {
             MenuItem::Separator,
             StandardItem {
                 label: "Respirar".into(),
-                activate: Box::new(|_| {
-                    let _ = cli_spawn::animation_mode("breathe");
+                activate: Box::new(move |_| {
+                    // No Command::output() aquí: el controlador hace spawn no bloqueante.
+                    let _ = anim_breathe.start("breathe");
                 }),
                 ..Default::default()
             }
             .into(),
             StandardItem {
                 label: "Arcoíris".into(),
-                activate: Box::new(|_| {
-                    let _ = cli_spawn::animation_mode("rainbow");
+                activate: Box::new(move |_| {
+                    let _ = anim_rainbow.start("rainbow");
                 }),
                 ..Default::default()
             }
             .into(),
             StandardItem {
                 label: "Detener".into(),
-                activate: Box::new(|_| {
-                    let _ = cli_spawn::stop();
+                activate: Box::new(move |_| {
+                    let _ = anim_stop.stop();
                 }),
                 ..Default::default()
             }
@@ -95,7 +102,8 @@ impl Tray for IlutexTray {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
-    let _handle = IlutexTray.spawn().await.expect("bandeja SNI");
+    let anim = Arc::new(AnimationController::new());
+    let _handle = IlutexTray { anim }.spawn().await.expect("bandeja SNI");
     // Bucle hasta Salir (el proceso systemd mantiene el servicio vivo).
     futures_util::future::pending::<()>().await;
 }
