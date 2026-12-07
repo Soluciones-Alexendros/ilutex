@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 
 use ilutex::api::{self, Rgb};
 use ilutex_animctl::{AnimationController, Phase};
-use tauri::State;
+use tauri::{Manager, State};
 
 /// Estado expuesto a la UI (incluye el nombre del backend para no confundir mock y HW).
 #[derive(Debug, Clone, serde::Serialize)]
@@ -36,11 +36,19 @@ impl StatusDto {
 /// Preferencias expuestas a la UI.
 /// `restore_on_login` refleja `restore_policy` del núcleo, no el JSON de mesa.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PrefsDto {
     pub theme: String,
     pub effects: bool,
     pub restore_on_login: bool,
     pub autostart: bool,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ParsedColorDto {
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
 }
 
 fn prefs_dto_from(p: prefs::Prefs) -> PrefsDto {
@@ -240,6 +248,26 @@ async fn set_color(hex: String, handle: State<'_, BackendHandle>) -> Result<(), 
     .map_err(|e| e.to_string())?
 }
 
+/// Parser único del núcleo (hex o nombre); la UI no reimplementa la gramática.
+#[tauri::command]
+async fn parse_color(input: String) -> Result<ParsedColorDto, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (r, g, b) = api::parse_color(&input)?;
+        Ok(ParsedColorDto { r, g, b })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Variante de UI: `ILUTEX_UI=v1|v2` (defecto v1 hasta la RC).
+#[tauri::command]
+fn ui_variant() -> String {
+    match std::env::var("ILUTEX_UI") {
+        Ok(v) if v.trim().eq_ignore_ascii_case("v2") => "v2".into(),
+        _ => "v1".into(),
+    }
+}
+
 #[tauri::command]
 async fn get_status(handle: State<'_, BackendHandle>) -> Result<StatusDto, String> {
     let backend = handle.0.clone();
@@ -390,6 +418,9 @@ async fn app_version() -> String {
 
 #[tauri::command]
 async fn set_brightness(pct: u32, handle: State<'_, BackendHandle>) -> Result<(), String> {
+    if pct > 100 {
+        return Err("INVALID_INPUT: brightness must be 0..=100".into());
+    }
     let backend = handle.0.clone();
     tauri::async_runtime::spawn_blocking(move || backend.set_brightness(pct))
         .await
@@ -398,8 +429,12 @@ async fn set_brightness(pct: u32, handle: State<'_, BackendHandle>) -> Result<()
 
 #[tauri::command]
 async fn run_animation(mode: String, handle: State<'_, BackendHandle>) -> Result<(), String> {
+    let normalized = mode.trim().to_ascii_lowercase();
+    if normalized != "breathe" && normalized != "rainbow" {
+        return Err("INVALID_INPUT: effect must be breathe|rainbow".into());
+    }
     let backend = handle.0.clone();
-    tauri::async_runtime::spawn_blocking(move || backend.start_animation(&mode))
+    tauri::async_runtime::spawn_blocking(move || backend.start_animation(&normalized))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -441,10 +476,28 @@ pub fn run() {
     let anim = Arc::new(AnimationController::new());
     let backend = backend_from_env(Arc::clone(&anim));
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_focus();
+            }
+        }))
         .manage(BackendHandle(backend))
         .manage(AnimHandle(anim))
+        .setup(|app| {
+            if ui_variant() == "v2" {
+                if let Some(window) = app.get_webview_window("main") {
+                    if let Ok(mut url) = window.url() {
+                        url.set_path("v2.html");
+                        let _ = window.navigate(url);
+                    }
+                }
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             set_color,
+            parse_color,
+            ui_variant,
             get_status,
             preview_scaled,
             get_prefs,
@@ -636,9 +689,17 @@ mod tests {
             .split("#[cfg(test)]")
             .next()
             .unwrap_or("");
+        // setup solo puede navegar a v2; no restaurar HID al abrir.
+        let setup_body = run_body
+            .split(".setup(|app| {")
+            .nth(1)
+            .unwrap_or("")
+            .split("})")
+            .next()
+            .unwrap_or("");
         assert!(
-            !run_body.contains("setup"),
-            "abrir la ventana no debe tener setup que restaure"
+            !setup_body.contains("restore"),
+            "abrir la ventana no debe restaurar el teclado"
         );
         assert!(
             !run_body.contains("restore_on_login"),

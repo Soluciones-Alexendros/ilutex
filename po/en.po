@@ -5,14 +5,26 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ilutex 4.0.0\n"
 "Report-Msgid-Bugs-To: https://github.com/Soluciones-Alexendros/ilutex/issues\n"
-"POT-Creation-Date: 2026-12-07 01:37+0100\n"
-"PO-Revision-Date: 2026-12-07 01:37+0100\n"
+"POT-Creation-Date: 2026-12-07 13:43+0100\n"
+"PO-Revision-Date: 2026-12-07 13:43+0100\n"
 "Last-Translator: Alexendros <operaciones@alexendros.dev>\n"
 "Language-Team: English\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+
+#: apps/desktop/src/i18n.ts (Actions)
+msgid "Actions"
+msgstr "Actions"
+
+#: apps/desktop/src/i18n.ts (ApplyToKeyboard)
+msgid "Apply to keyboard"
+msgstr "Apply to keyboard"
+
+#: apps/desktop/src/i18n.ts (ApproxPreview)
+msgid "Approximate preview"
+msgstr "Approximate preview"
 
 #: apps/desktop/src/i18n.ts (Autostart)
 msgid "Launch tray at login"
@@ -26,6 +38,10 @@ msgstr "Tray at login unavailable without systemd."
 msgid "Requires a user systemd unit when available."
 msgstr "Requires a user systemd unit when available."
 
+#: apps/desktop/src/i18n.ts (BaseColor)
+msgid "Base color"
+msgstr "Base color"
+
 #: apps/desktop/src/i18n.ts (Breathe)
 msgid "Breathe"
 msgstr "Breathe"
@@ -34,13 +50,33 @@ msgstr "Breathe"
 msgid "Brightness"
 msgstr "Brightness"
 
+#: apps/desktop/src/i18n.ts (Checking)
+msgid "Checking…"
+msgstr "Checking…"
+
 #: apps/desktop/src/i18n.ts (CloseHelp)
 msgid "Close"
 msgstr "Close"
 
+#: apps/desktop/src/i18n.ts (ColorPicker)
+msgid "Color picker"
+msgstr "Color picker"
+
+#: apps/desktop/src/i18n.ts (Continuous)
+msgid "Continuous"
+msgstr "Continuous"
+
+#: apps/desktop/src/i18n.ts (CopyRemedy)
+msgid "Copy remedy"
+msgstr "Copy remedy"
+
 #: apps/desktop/src/i18n.ts (CopyReport)
 msgid "Copy report"
 msgstr "Copy report"
+
+#: apps/desktop/src/i18n.ts (CustomColor)
+msgid "Custom color"
+msgstr "Custom color"
 
 #: apps/desktop/src/i18n.ts (DeviceConnected)
 msgid "AERO X16"
@@ -73,6 +109,14 @@ msgstr "User units"
 #: apps/desktop/src/i18n.ts (Diagnosis)
 msgid "Diagnosis"
 msgstr "Diagnosis"
+
+#: apps/desktop/src/i18n.ts (DiagnosisSimulation)
+msgid "Diagnosis skipped in simulation"
+msgstr "Diagnosis skipped in simulation"
+
+#: apps/desktop/src/i18n.ts (Effect)
+msgid "Effect"
+msgstr "Effect"
 
 #: apps/desktop/src/i18n.ts (Effects)
 msgid "Stage effects"
@@ -242,9 +286,33 @@ msgstr "Keyboard not found"
 msgid "Technical detail"
 msgstr "Technical detail"
 
+#: apps/desktop/src/i18n.ts (ExternalChanged)
+msgid "The keyboard changed from another source"
+msgstr "The keyboard changed from another source"
+
 #: apps/desktop/src/i18n.ts (Fix)
 msgid "Set light"
 msgstr "Set light"
+
+#: apps/desktop/src/i18n.ts (HexHelp)
+msgid "6 hex digits, e.g. 7C6CFF"
+msgstr "6 hex digits, e.g. 7C6CFF"
+
+#: apps/desktop/src/i18n.ts (HexInvalid)
+msgid "Invalid color"
+msgstr "Invalid color"
+
+#: apps/desktop/src/i18n.ts (KeepChanges)
+msgid "Keep my changes"
+msgstr "Keep my changes"
+
+#: apps/desktop/src/i18n.ts (NudgeMinus1)
+msgid "Lower brightness by 1 point"
+msgstr "Lower brightness by 1 point"
+
+#: apps/desktop/src/i18n.ts (NudgePlus1)
+msgid "Raise brightness by 1 point"
+msgstr "Raise brightness by 1 point"
 
 #: apps/desktop/src/i18n.ts (Off)
 msgid "Turn off"
@@ -257,6 +325,46 @@ msgstr "Animation uses the saved color while a change is pending."
 #: apps/desktop/src/i18n.ts (PrefNote)
 msgid "Color and brightness are a preference, not a measurement."
 msgstr "Color and brightness are a preference, not a measurement."
+
+#: apps/desktop/src/i18n.ts (PresetBlue)
+msgid "Blue"
+msgstr "Blue"
+
+#: apps/desktop/src/i18n.ts (PresetCyan)
+msgid "Cyan"
+msgstr "Cyan"
+
+#: apps/desktop/src/i18n.ts (PresetGreen)
+msgid "Green"
+msgstr "Green"
+
+#: apps/desktop/src/i18n.ts (PresetOrange)
+msgid "Orange"
+msgstr "Orange"
+
+#: apps/desktop/src/i18n.ts (PresetPink)
+msgid "Pink"
+msgstr "Pink"
+
+#: apps/desktop/src/i18n.ts (PresetPurple)
+msgid "Purple"
+msgstr "Purple"
+
+#: apps/desktop/src/i18n.ts (PresetRed)
+msgid "Red"
+msgstr "Red"
+
+#: apps/desktop/src/i18n.ts (PresetTungsten)
+msgid "Tungsten"
+msgstr "Tungsten"
+
+#: apps/desktop/src/i18n.ts (PresetUltraviolet)
+msgid "Ultraviolet"
+msgstr "Ultraviolet"
+
+#: apps/desktop/src/i18n.ts (PresetWhite)
+msgid "White"
+msgstr "White"
 
 #: apps/desktop/src/i18n.ts (Presets)
 msgid "Presets"
@@ -274,9 +382,21 @@ msgstr "Rainbow"
 msgid "Reapply"
 msgstr "Reapply"
 
+#: apps/desktop/src/i18n.ts (ReapplySaved)
+msgid "Reapply saved color"
+msgstr "Reapply saved color"
+
 #: apps/desktop/src/i18n.ts (ReducedMotionPreview)
 msgid "Static preview (reduced motion)"
 msgstr "Static preview (reduced motion)"
+
+#: apps/desktop/src/i18n.ts (ReportCopied)
+msgid "Report copied"
+msgstr "Report copied"
+
+#: apps/desktop/src/i18n.ts (ReportCopyFailed)
+msgid "Could not copy"
+msgstr "Could not copy"
 
 #: apps/desktop/src/i18n.ts (RestoreHelp)
 msgid "Writes restore_policy in saved state."
@@ -286,6 +406,10 @@ msgstr "Writes restore_policy in saved state."
 msgid "Reapply color at login"
 msgstr "Reapply color at login"
 
+#: apps/desktop/src/i18n.ts (Retry)
+msgid "Retry"
+msgstr "Retry"
+
 #: apps/desktop/src/i18n.ts (RunDiagnosis)
 msgid "Run checks"
 msgstr "Run checks"
@@ -294,9 +418,17 @@ msgstr "Run checks"
 msgid "Saving…"
 msgstr "Saving…"
 
+#: apps/desktop/src/i18n.ts (ScaledPreview)
+msgid "Scaled preview"
+msgstr "Scaled preview"
+
 #: apps/desktop/src/i18n.ts (Settings)
 msgid "Settings"
 msgstr "Settings"
+
+#: apps/desktop/src/i18n.ts (ShortcutApplyAction)
+msgid "Apply continuous light with the current color"
+msgstr "Apply continuous light with the current color"
 
 #: apps/desktop/src/i18n.ts (ShortcutBright)
 msgid "+ / − · Ctrl+↑/↓"
@@ -305,6 +437,10 @@ msgstr "+ / − · Ctrl+↑/↓"
 #: apps/desktop/src/i18n.ts (ShortcutBrightAction)
 msgid "Raise or lower brightness"
 msgstr "Raise or lower brightness"
+
+#: apps/desktop/src/i18n.ts (ShortcutBrightActionV2)
+msgid "±1 with +/-; ±10 with PageUp/PageDown"
+msgstr "±1 with +/-; ±10 with PageUp/PageDown"
 
 #: apps/desktop/src/i18n.ts (ShortcutFix)
 msgid "Enter / Space"
@@ -366,6 +502,10 @@ msgstr "Stage"
 msgid "Applied"
 msgstr "Applied"
 
+#: apps/desktop/src/i18n.ts (StateAppliedAt)
+msgid "Applied at"
+msgstr "Applied at"
+
 #: apps/desktop/src/i18n.ts (StateApplying)
 msgid "Applying…"
 msgstr "Applying…"
@@ -373,6 +513,14 @@ msgstr "Applying…"
 #: apps/desktop/src/i18n.ts (StateBreathing)
 msgid "Breathing"
 msgstr "Breathing"
+
+#: apps/desktop/src/i18n.ts (StateBusy)
+msgid "Busy"
+msgstr "Busy"
+
+#: apps/desktop/src/i18n.ts (StateLoading)
+msgid "Loading…"
+msgstr "Loading…"
 
 #: apps/desktop/src/i18n.ts (StateNoAccess)
 msgid "No access"
@@ -417,3 +565,11 @@ msgstr "Light"
 #: apps/desktop/src/i18n.ts (ThemeSystem)
 msgid "System"
 msgstr "System"
+
+#: apps/desktop/src/i18n.ts (UnappliedChanges)
+msgid "Unapplied changes"
+msgstr "Unapplied changes"
+
+#: apps/desktop/src/i18n.ts (UseKeyboard)
+msgid "Use keyboard"
+msgstr "Use keyboard"

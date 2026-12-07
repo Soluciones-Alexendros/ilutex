@@ -1,0 +1,4 @@
+Abrir mesa de luz
+Aplicar color guardado
+Apagar
+Salir

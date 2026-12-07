@@ -105,6 +105,45 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     Err_desconocido_Title: "Something went wrong",
     Err_desconocido_Cause: "An unclassified backend error occurred.",
     Err_desconocido_Action: "See the technical detail and retry",
+    ApplyToKeyboard: "Apply to keyboard",
+    Effect: "Effect",
+    Continuous: "Continuous",
+    UnappliedChanges: "Unapplied changes",
+    ApproxPreview: "Approximate preview",
+    CustomColor: "Custom color",
+    HexHelp: "6 hex digits, e.g. 7C6CFF",
+    HexInvalid: "Invalid color",
+    ColorPicker: "Color picker",
+    ReapplySaved: "Reapply saved color",
+    Retry: "Retry",
+    CopyRemedy: "Copy remedy",
+    ExternalChanged: "The keyboard changed from another source",
+    UseKeyboard: "Use keyboard",
+    KeepChanges: "Keep my changes",
+    StateBusy: "Busy",
+    StateLoading: "Loading…",
+    StateAppliedAt: "Applied at",
+    ScaledPreview: "Scaled preview",
+    BaseColor: "Base color",
+    Actions: "Actions",
+    NudgeMinus1: "Lower brightness by 1 point",
+    NudgePlus1: "Raise brightness by 1 point",
+    ShortcutApplyAction: "Apply continuous light with the current color",
+    ShortcutBrightActionV2: "±1 with +/-; ±10 with PageUp/PageDown",
+    Checking: "Checking…",
+    ReportCopied: "Report copied",
+    ReportCopyFailed: "Could not copy",
+    DiagnosisSimulation: "Diagnosis skipped in simulation",
+    PresetWhite: "White",
+    PresetTungsten: "Tungsten",
+    PresetOrange: "Orange",
+    PresetRed: "Red",
+    PresetPink: "Pink",
+    PresetPurple: "Purple",
+    PresetUltraviolet: "Ultraviolet",
+    PresetBlue: "Blue",
+    PresetCyan: "Cyan",
+    PresetGreen: "Green",
   },
   es: {
     Brightness: "Brillo",
@@ -208,6 +247,45 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     Err_desconocido_Title: "Algo falló",
     Err_desconocido_Cause: "Error del backend sin clasificar.",
     Err_desconocido_Action: "Mira el detalle técnico y reintenta",
+    ApplyToKeyboard: "Aplicar al teclado",
+    Effect: "Efecto",
+    Continuous: "Continuo",
+    UnappliedChanges: "Cambios sin aplicar",
+    ApproxPreview: "Vista aproximada",
+    CustomColor: "Color personalizado",
+    HexHelp: "6 dígitos hex, p. ej. 7C6CFF",
+    HexInvalid: "Color no válido",
+    ColorPicker: "Selector de color",
+    ReapplySaved: "Reaplicar color guardado",
+    Retry: "Reintentar",
+    CopyRemedy: "Copiar remedio",
+    ExternalChanged: "El teclado cambió desde otra fuente",
+    UseKeyboard: "Usar el del teclado",
+    KeepChanges: "Mantener mis cambios",
+    StateBusy: "Ocupado",
+    StateLoading: "Cargando…",
+    StateAppliedAt: "Aplicado a las",
+    ScaledPreview: "Vista previa escalada",
+    BaseColor: "Color base",
+    Actions: "Acciones",
+    NudgeMinus1: "Bajar el brillo 1 punto",
+    NudgePlus1: "Subir el brillo 1 punto",
+    ShortcutApplyAction: "Aplicar luz continua con el color actual",
+    ShortcutBrightActionV2: "±1 con +/-; ±10 con RePág/AvPág",
+    Checking: "Comprobando…",
+    ReportCopied: "Informe copiado",
+    ReportCopyFailed: "No se pudo copiar",
+    DiagnosisSimulation: "Diagnóstico omitido en simulación",
+    PresetWhite: "Blanco",
+    PresetTungsten: "Tungsteno",
+    PresetOrange: "Naranja",
+    PresetRed: "Rojo",
+    PresetPink: "Rosa",
+    PresetPurple: "Púrpura",
+    PresetUltraviolet: "Ultravioleta",
+    PresetBlue: "Azul",
+    PresetCyan: "Cian",
+    PresetGreen: "Verde",
   },
 };
 
@@ -226,6 +304,10 @@ export function applyI18n(root: ParentNode, locale = resolveLocale()): void {
     const key = el.dataset.i18n;
     if (key) el.textContent = t(key, locale);
   });
+  root.querySelectorAll<HTMLElement>("[data-i18n-label]").forEach((el) => {
+    const key = el.dataset.i18nLabel;
+    if (key) el.setAttribute("aria-label", t(key, locale));
+  });
 }
 
 /** Ancla claves usadas por plantilla dinámica para `check-i18n`. No llamar. */
@@ -239,11 +321,29 @@ export function __catalogAnchors(): void {
   void t("StateRainbow");
   void t("StateOff");
   void t("StateSimulation");
+  void t("StateBusy");
+  void t("StateLoading");
+  void t("StateAppliedAt");
+  void t("Continuous");
   void t("Diag_keyboard");
   void t("Diag_hidraw");
   void t("Diag_group");
   void t("Diag_lockdir");
   void t("Diag_systemd");
+  void t("Checking");
+  void t("ReportCopied");
+  void t("ReportCopyFailed");
+  void t("DiagnosisSimulation");
+  void t("PresetWhite");
+  void t("PresetTungsten");
+  void t("PresetOrange");
+  void t("PresetRed");
+  void t("PresetPink");
+  void t("PresetPurple");
+  void t("PresetUltraviolet");
+  void t("PresetBlue");
+  void t("PresetCyan");
+  void t("PresetGreen");
   void t("Err_teclado_no_encontrado_Title");
   void t("Err_teclado_no_encontrado_Cause");
   void t("Err_teclado_no_encontrado_Action");

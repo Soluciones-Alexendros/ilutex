@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-parse-color"
+description = "Permite el comando parse_color"
+commands.allow = ["parse_color"]

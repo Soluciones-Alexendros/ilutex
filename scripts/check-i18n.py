@@ -37,7 +37,7 @@ ENTRY = re.compile(
     r"^    (?P<key>[A-Za-z0-9_]+): \"(?P<value>(?:\\.|[^\"\\])*)\"",
     re.M,
 )
-DATA_I18N = re.compile(r'data-i18n="([^"]+)"')
+DATA_I18N = re.compile(r'data-i18n(?:-label)?="([^"]+)"')
 T_CALL = re.compile(r'\bt\(\s*"([^"]+)"')
 
 
@@ -145,12 +145,15 @@ def supported_locales():
 
 def referenced_keys():
     keys = set()
-    for name in sorted(os.listdir(DESKTOP_SRC)):
-        if not name.endswith((".ts", ".html")):
+    for dirpath, _dirnames, filenames in os.walk(DESKTOP_SRC):
+        if "vendor" in dirpath.split(os.sep):
             continue
-        text = open(os.path.join(DESKTOP_SRC, name), encoding="utf-8").read()
-        keys.update(DATA_I18N.findall(text))
-        keys.update(T_CALL.findall(text))
+        for name in sorted(filenames):
+            if not name.endswith((".ts", ".html")):
+                continue
+            text = open(os.path.join(dirpath, name), encoding="utf-8").read()
+            keys.update(DATA_I18N.findall(text))
+            keys.update(T_CALL.findall(text))
     return keys
 
 

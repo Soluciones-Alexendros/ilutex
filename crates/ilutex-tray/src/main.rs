@@ -45,13 +45,12 @@ impl Tray for IlutexTray {
     }
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
-        let anim_breathe = Arc::clone(&self.anim);
-        let anim_rainbow = Arc::clone(&self.anim);
-        let anim_stop = Arc::clone(&self.anim);
-        let anim_fix = Arc::clone(&self.anim);
+        // Menú v2: Abrir / Aplicar color guardado / Apagar / Salir.
+        // Respirar y Arcoíris viven en la mesa; AnimationController sigue
+        // alimentando el icono/tooltip de estado.
         vec![
             StandardItem {
-                label: "Mesa de luz".into(),
+                label: "Abrir mesa de luz".into(),
                 activate: Box::new(|_| {
                     let bin = std::env::var_os("ILUTEX_GUI_PATH")
                         .map_or_else(|| PathBuf::from("ilutex-gui"), PathBuf::from);
@@ -62,39 +61,7 @@ impl Tray for IlutexTray {
             .into(),
             MenuItem::Separator,
             StandardItem {
-                label: "Fijar".into(),
-                activate: Box::new(move |_| {
-                    let _ = anim_fix.stop();
-                }),
-                ..Default::default()
-            }
-            .into(),
-            StandardItem {
-                label: "Respirar".into(),
-                activate: Box::new(move |_| {
-                    let _ = anim_breathe.start("breathe");
-                }),
-                ..Default::default()
-            }
-            .into(),
-            StandardItem {
-                label: "Arcoíris".into(),
-                activate: Box::new(move |_| {
-                    let _ = anim_rainbow.start("rainbow");
-                }),
-                ..Default::default()
-            }
-            .into(),
-            StandardItem {
-                label: "Detener".into(),
-                activate: Box::new(move |_| {
-                    let _ = anim_stop.stop();
-                }),
-                ..Default::default()
-            }
-            .into(),
-            StandardItem {
-                label: "Reaplicar".into(),
+                label: "Aplicar color guardado".into(),
                 activate: Box::new(|_| {
                     let _ = cli_spawn::restore();
                 }),

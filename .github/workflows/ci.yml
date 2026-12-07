@@ -311,11 +311,14 @@ jobs:
           cargo test -p ilutex-desktop --locked
       - name: check-ui (VisualManual + literales)
         run: make check-ui
+      - name: UI L0 (contraste, golden, estado)
+        run: make ui-l0
       - name: Frontend mesa (Vite)
         working-directory: apps/desktop
         run: |
           set -euo pipefail
           pnpm install --frozen-lockfile
+          pnpm audit --audit-level=high
           pnpm build
           pnpm exec tsc --noEmit
           pnpm exec playwright install --with-deps chromium

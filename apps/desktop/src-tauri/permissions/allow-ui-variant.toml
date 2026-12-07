@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-ui-variant"
+description = "Permite el comando ui_variant"
+commands.allow = ["ui_variant"]

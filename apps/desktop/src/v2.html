@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="es" data-ui="v2">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>iLutex</title>
+    <script src="/theme-boot.js"></script>
+    <script src="/ui-boot.js"></script>
+    <link rel="stylesheet" href="./vendor/visualmanual/tokens.css" />
+    <link rel="stylesheet" href="./vendor/visualmanual/components.css" />
+    <link rel="stylesheet" href="./v2/il-tokens-v2.css" />
+    <link rel="stylesheet" href="./v2/il-components-v2.css" />
+  </head>
+  <body>
+    <main id="app" class="il-app" role="main" aria-label="iLutex">
+      <header class="il-header">
+        <h1>iLutex</h1>
+        <span id="device-status" class="ds-status" role="status">
+          <span id="device-dot" class="ds-dot" aria-hidden="true"></span>
+          <span id="device-label" data-i18n="DeviceUnknown">Keyboard</span>
+        </span>
+      </header>
+
+      <div id="error-alert" class="ds-alert ds-alert--danger" role="alert" hidden>
+        <p id="error-title"></p>
+        <p id="error-cause"></p>
+        <p id="error-action"></p>
+        <div class="il-error-actions">
+          <button type="button" id="btn-retry" class="ds-button ds-button--secondary" hidden data-i18n="Retry">
+            Retry
+          </button>
+          <button type="button" id="btn-copy-remedy" class="ds-button ds-button--outline" hidden data-i18n="CopyRemedy">
+            Copy remedy
+          </button>
+        </div>
+        <details class="ds-details">
+          <summary data-i18n="ErrorDetail">Technical detail</summary>
+          <pre id="error-detail"></pre>
+        </details>
+      </div>
+
+      <div
+        id="external-conflict"
+        class="ds-alert ds-alert--info"
+        role="alertdialog"
+        hidden
+      >
+        <p data-i18n="ExternalChanged">The keyboard changed from another source</p>
+        <div class="il-error-actions">
+          <button type="button" id="btn-take-external" class="ds-button" data-i18n="UseKeyboard">
+            Use keyboard
+          </button>
+          <button type="button" id="btn-keep-draft" class="ds-button ds-button--outline" data-i18n="KeepChanges">
+            Keep my changes
+          </button>
+        </div>
+      </div>
+
+      <div class="il-workspace">
+        <section class="il-overview" aria-labelledby="stage-label">
+          <div class="il-overview__heading">
+            <h2 id="stage-label" data-i18n="Stage">Preview</h2>
+            <div class="il-status-row">
+              <span id="status-word" class="il-status-word ds-badge" role="status" aria-live="polite"></span>
+              <span id="dirty-badge" class="ds-badge ds-badge--warning" hidden data-i18n="UnappliedChanges"
+                >Unapplied changes</span
+              >
+              <span id="sim-badge" class="ds-badge" hidden data-i18n="StateSimulation">Simulation</span>
+            </div>
+          </div>
+          <div id="stage" class="il-stage">
+            <svg
+              id="preview"
+              class="il-stage__preview"
+              role="img"
+              viewBox="0 0 320 120"
+              data-i18n-label="ScaledPreview"
+            >
+              <rect class="il-kbd-body" x="8" y="16" width="304" height="88" rx="10" />
+              <g id="kbd-keys" class="il-kbd-keys" aria-hidden="true"></g>
+            </svg>
+          </div>
+          <p class="il-preview-note" data-i18n="ApproxPreview">Approximate preview</p>
+          <dl class="il-overview__readings">
+            <div>
+              <dt data-i18n="BaseColor">Base color</dt>
+              <dd>
+                <span id="color-chip" class="il-chip" aria-hidden="true"></span>
+                <span id="color-value">—</span>
+              </dd>
+            </div>
+            <div>
+              <dt data-i18n="Brightness">Brightness</dt>
+              <dd id="preview-brightness">—</dd>
+            </div>
+          </dl>
+        </section>
+
+        <div class="il-controls">
+          <fieldset class="il-swatches">
+            <legend id="presets-label" data-i18n="Presets">Presets</legend>
+            <div
+              id="swatch-grid"
+              class="il-swatch-grid"
+              role="radiogroup"
+              aria-labelledby="presets-label"
+            ></div>
+          </fieldset>
+
+          <section class="il-custom-color" aria-labelledby="custom-color-label">
+            <label id="custom-color-label" for="hex-input" data-i18n="CustomColor">Custom color</label>
+            <div class="il-custom-color__row">
+              <input
+                id="hex-input"
+                class="ds-input"
+                type="text"
+                spellcheck="false"
+                autocomplete="off"
+                maxlength="7"
+                aria-describedby="hexh hex-error"
+                value="#ff7800"
+              />
+              <input id="color-picker" type="color" value="#ff7800" data-i18n-label="ColorPicker" />
+            </div>
+            <p id="hexh" class="il-setting__help" data-i18n="HexHelp">
+              6 hex digits, e.g. 7C6CFF
+            </p>
+            <p id="hex-error" class="il-field-error" role="alert" hidden data-i18n="HexInvalid">
+              Invalid color
+            </p>
+          </section>
+
+          <section class="il-brightness" aria-labelledby="brightness-label">
+            <label id="brightness-label" for="brightness" data-i18n="Brightness">Brightness</label>
+            <div class="il-brightness__controls">
+              <button
+                type="button"
+                class="ds-button ds-button--outline"
+                id="bright-minus-1"
+                data-i18n-label="NudgeMinus1"
+              >
+                −
+              </button>
+              <input
+                id="brightness"
+                type="range"
+                min="0"
+                max="100"
+                value="100"
+                aria-valuetext="100 %"
+              />
+              <button
+                type="button"
+                class="ds-button ds-button--outline"
+                id="bright-plus-1"
+                data-i18n-label="NudgePlus1"
+              >
+                +
+              </button>
+            </div>
+          </section>
+
+          <section class="il-effect" aria-labelledby="effect-label">
+            <h3 id="effect-label" data-i18n="Effect">Effect</h3>
+            <div
+              id="effect-group"
+              class="il-effect__group"
+              role="radiogroup"
+              aria-labelledby="effect-label"
+            >
+              <button type="button" role="radio" aria-checked="true" data-effect="solid" id="effect-solid" tabindex="0" data-i18n="Continuous">
+                Continuous
+              </button>
+              <button type="button" role="radio" aria-checked="false" data-effect="breathe" id="effect-breathe" tabindex="-1" data-i18n="Breathe">
+                Breathe
+              </button>
+              <button type="button" role="radio" aria-checked="false" data-effect="rainbow" id="effect-rainbow" tabindex="-1" data-i18n="Rainbow">
+                Rainbow
+              </button>
+            </div>
+          </section>
+
+          <section class="il-actions" data-i18n-label="Actions">
+            <button
+              type="button"
+              id="btn-apply"
+              disabled
+              class="ds-button ds-button--lg"
+              data-i18n="ApplyToKeyboard"
+            >
+              Apply to keyboard
+            </button>
+            <button type="button" id="btn-off" class="ds-button ds-button--outline" data-i18n="Off">
+              Turn off
+            </button>
+          </section>
+        </div>
+      </div>
+
+      <details class="il-panel">
+        <summary data-i18n="Settings">Settings</summary>
+        <div class="il-panel__body il-settings">
+          <div class="il-setting">
+            <label class="ds-switch">
+              <input type="checkbox" id="pref-effects" role="switch" aria-describedby="help-effects" />
+              <span data-i18n="Effects">Stage effects</span>
+            </label>
+            <p id="help-effects" class="il-setting__help" data-i18n="EffectsHelp">
+              Soft glow around the preview.
+            </p>
+          </div>
+          <div class="il-setting">
+            <label class="ds-switch">
+              <input type="checkbox" id="pref-restore" role="switch" aria-describedby="help-restore" />
+              <span data-i18n="RestoreOnLogin">Reapply color at login</span>
+            </label>
+            <p id="help-restore" class="il-setting__help" data-i18n="RestoreHelp">
+              Writes restore_policy in the versioned state.
+            </p>
+          </div>
+          <div class="il-setting">
+            <label class="ds-switch">
+              <input type="checkbox" id="pref-autostart" role="switch" aria-describedby="help-autostart" />
+              <span data-i18n="Autostart">Launch tray at login</span>
+            </label>
+            <p id="help-autostart" class="il-setting__help" data-i18n="AutostartHelp">
+              Requires a user systemd unit when available.
+            </p>
+          </div>
+          <div class="il-setting">
+            <label class="ds-switch">
+              <input type="checkbox" id="pref-single-key" role="switch" aria-describedby="help-single-key" checked />
+              <span data-i18n="SingleKeyShortcuts">Single-key shortcuts</span>
+            </label>
+            <p id="help-single-key" class="il-setting__help" data-i18n="SingleKeyHelp">
+              When off, only Ctrl combinations work (WCAG 2.1.4).
+            </p>
+          </div>
+          <div class="il-setting">
+            <label for="pref-theme"
+              ><span data-i18n="Theme">Theme</span>
+              <select id="pref-theme" class="ds-select">
+                <option value="system" data-i18n="ThemeSystem">System</option>
+                <option value="light" data-i18n="ThemeLight">Light</option>
+                <option value="dark" data-i18n="ThemeDark">Dark</option>
+              </select></label
+            >
+          </div>
+          <div class="il-setting">
+            <button type="button" id="btn-reapply" class="ds-button ds-button--secondary" data-i18n="ReapplySaved">
+              Reapply saved color
+            </button>
+          </div>
+        </div>
+      </details>
+
+      <details id="diagnosis-panel" class="il-panel">
+        <summary data-i18n="Diagnosis">Diagnosis</summary>
+        <div class="il-panel__body">
+          <div class="il-diagnosis-actions" role="group" data-i18n-label="Diagnosis">
+            <button type="button" id="btn-diagnosis" class="ds-button ds-button--secondary" data-i18n="RunDiagnosis">
+              Run checks
+            </button>
+            <button type="button" id="btn-copy-diagnosis" class="ds-button ds-button--outline" data-i18n="CopyReport" disabled>
+              Copy report
+            </button>
+          </div>
+          <ul id="diagnosis-list" class="il-diagnosis-list"></ul>
+          <p id="diagnosis-status" class="il-setting__help" role="status"></p>
+        </div>
+      </details>
+
+      <footer class="il-footer">
+        <span id="app-version"></span>
+        <button type="button" id="btn-help" class="ds-button ds-button--link" data-i18n="Shortcuts">
+          Keyboard shortcuts
+        </button>
+      </footer>
+    </main>
+
+    <dialog id="help-dialog" class="ds-dialog help-dialog" aria-labelledby="help-title">
+      <h2 id="help-title" data-i18n="Shortcuts">Keyboard shortcuts</h2>
+      <table class="ds-table">
+        <tbody>
+          <tr>
+            <th scope="row"><kbd data-i18n="ShortcutHelp">? / F1</kbd></th>
+            <td data-i18n="ShortcutHelpAction">Show this shortcuts table</td>
+          </tr>
+          <tr>
+            <th scope="row"><kbd data-i18n="ShortcutQuit">Ctrl+Q</kbd></th>
+            <td data-i18n="ShortcutQuitAction">Quit (asks if a change is pending)</td>
+          </tr>
+          <tr>
+            <th scope="row"><kbd data-i18n="ShortcutFix">Enter</kbd></th>
+            <td data-i18n="ShortcutApplyAction">Apply continuous light with the current color</td>
+          </tr>
+          <tr>
+            <th scope="row"><kbd data-i18n="ShortcutPreset">Ctrl+1…9, Ctrl+0</kbd></th>
+            <td data-i18n="ShortcutPresetAction">Choose preset by position</td>
+          </tr>
+          <tr>
+            <th scope="row"><kbd data-i18n="ShortcutBright">+ / − · Ctrl+↑/↓ · PageUp/PageDown</kbd></th>
+            <td data-i18n="ShortcutBrightActionV2">±1 with +/-; ±10 with PageUp/PageDown</td>
+          </tr>
+          <tr>
+            <th scope="row"><kbd data-i18n="ShortcutNav">Arrows · Home · End</kbd></th>
+            <td data-i18n="ShortcutNavAction">Move across presets</td>
+          </tr>
+        </tbody>
+      </table>
+      <button type="button" id="help-close" class="ds-button" data-i18n="CloseHelp">Close</button>
+    </dialog>
+    <script type="module" src="./v2/main.ts"></script>
+  </body>
+</html>

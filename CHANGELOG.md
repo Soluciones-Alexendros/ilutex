@@ -6,11 +6,19 @@ La fuente de verdad son los tags y `git-cliff`. Resumen:
 
 ### Interfaz
 
+- Mesa v2 detrás de `ILUTEX_UI=v1|v2` (defecto v1): Continuo/Respirar/Arcoíris,
+  «Aplicar al teclado», silueta de teclado, hex editable, interruptores y
+  sincronización con el estado externo.
+- Arnés `tools/ui-tests` (contraste, golden de capacidades, modelo de estado) y
+  `make ui-l0`.
+- CSP con `font-src 'self'`; IPC `parse_color` / `ui_variant`; bandeja reducida
+  (Abrir / Aplicar color guardado / Apagar / Salir).
 - Mesa sobre VisualManual 2.0.0 vendorizado (`make check-ui`, tokens `--il-*`).
 - Estados visibles (Pendiente / Aplicado / Sin acceso…), avisos por código estable y dos toques (Fijar escribe).
 - Chip de color base al 100 %, paleta de 10 radios, diagnóstico en la ventana.
 - Atajos: `Ctrl+0`, `Ctrl+Q`, `Ctrl+↑/↓`, `F1`; preferencias de UI en `localStorage`.
 - CLI con gramática `qué falló. por qué. qué hacer.`; bandeja con vocabulario alineado.
+
 
 ## [4.0.0] — (preparado, sin tag)
 

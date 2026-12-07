@@ -1,0 +1,12 @@
+/* Extensiones v2 sobre VisualManual (ADR 18). Ámbito [data-ui="v2"]. */
+[data-ui="v2"] {
+  --il-stage-bg: oklch(0.18 0 0);
+  --il-stage-edge: var(--ds-border);
+  --il-surface-border: var(--ds-separator);
+  --il-card-radius: var(--ds-space-4);
+  --il-swatch-size: var(--ds-control-height-lg);
+  --il-swatch-mark: var(--ds-background);
+  --il-preview-floor: var(--ds-space-1);
+  --il-action-min: var(--ds-control-height-lg);
+  --il-secondary-min: var(--ds-control-height);
+}

@@ -24,6 +24,8 @@ I18N = os.path.join(ROOT, "apps", "desktop", "src", "i18n.ts")
 IL_CSS = [
     os.path.join(ROOT, "apps", "desktop", "src", "il-tokens.css"),
     os.path.join(ROOT, "apps", "desktop", "src", "il-components.css"),
+    os.path.join(ROOT, "apps", "desktop", "src", "v2", "il-tokens-v2.css"),
+    os.path.join(ROOT, "apps", "desktop", "src", "v2", "il-components-v2.css"),
 ]
 
 # Literales permitidos en hojas il-* (ADR 18).
@@ -40,6 +42,9 @@ ALLOWED_LITERAL_PATTERNS = [
     re.compile(r"height:\s*1px"),
     re.compile(r"margin:\s*-1px"),
     re.compile(r"font:\s*var\("),
+    re.compile(r"border-inline-end:\s*var\("),
+    re.compile(r"border-block-end:\s*var\("),
+    re.compile(r"@media\s*\(\s*(?:min|max)-width:\s*\d+px\s*\)"),
 ]
 
 HEX = re.compile(r"#[0-9a-fA-F]{3,8}\b")
