@@ -20,6 +20,9 @@ npm/*.tgz
 
 # Salida de Vite y restos locales de makepkg / AUR (no son fuente)
 apps/desktop/dist/
+apps/desktop/test-results/
+apps/desktop/playwright-report/
+
 packaging/omarchy-pkgs/ilutex/pkg/
 packaging/omarchy-pkgs/ilutex/src/
 packaging/omarchy-pkgs/ilutex/*.pkg.tar.zst

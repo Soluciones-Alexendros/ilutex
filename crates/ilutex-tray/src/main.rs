@@ -6,12 +6,25 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
 
-use ilutex_animctl::AnimationController;
+use ilutex_animctl::{AnimationController, Phase};
 use ksni::menu::StandardItem;
 use ksni::{MenuItem, Tray, TrayMethods};
 
 struct IlutexTray {
     anim: Arc<AnimationController>,
+}
+
+impl IlutexTray {
+    /// Icono simbólico por fase conocida; no inventa `breathe` ante animación opaca.
+    fn status_icon_and_label(&self) -> (&'static str, String) {
+        match self.anim.phase() {
+            Phase::Failed(_) => ("dialog-error", "iLutex · error".into()),
+            Phase::Starting | Phase::Active => {
+                ("media-playlist-repeat", "iLutex · animando".into())
+            }
+            Phase::Idle | Phase::Finished => ("ilutex", "iLutex · aplicado".into()),
+        }
+    }
 }
 
 impl Tray for IlutexTray {
@@ -20,21 +33,22 @@ impl Tray for IlutexTray {
     }
 
     fn title(&self) -> String {
-        "iLutex".into()
+        self.status_icon_and_label().1
     }
 
     fn icon_name(&self) -> String {
-        "ilutex".into()
+        self.status_icon_and_label().0.into()
     }
 
     fn icon_accessible_desc(&self) -> String {
-        "iLutex bandeja del teclado".into()
+        self.status_icon_and_label().1
     }
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
         let anim_breathe = Arc::clone(&self.anim);
         let anim_rainbow = Arc::clone(&self.anim);
         let anim_stop = Arc::clone(&self.anim);
+        let anim_fix = Arc::clone(&self.anim);
         vec![
             StandardItem {
                 label: "Mesa de luz".into(),
@@ -48,9 +62,16 @@ impl Tray for IlutexTray {
             .into(),
             MenuItem::Separator,
             StandardItem {
+                label: "Fijar".into(),
+                activate: Box::new(move |_| {
+                    let _ = anim_fix.stop();
+                }),
+                ..Default::default()
+            }
+            .into(),
+            StandardItem {
                 label: "Respirar".into(),
                 activate: Box::new(move |_| {
-                    // No Command::output() aquí: el controlador hace spawn no bloqueante.
                     let _ = anim_breathe.start("breathe");
                 }),
                 ..Default::default()
@@ -73,7 +94,7 @@ impl Tray for IlutexTray {
             }
             .into(),
             StandardItem {
-                label: "Restaurar".into(),
+                label: "Reaplicar".into(),
                 activate: Box::new(|_| {
                     let _ = cli_spawn::restore();
                 }),

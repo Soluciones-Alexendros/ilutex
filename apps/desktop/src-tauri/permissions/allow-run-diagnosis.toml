@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-run-diagnosis"
+description = "Permite run_diagnosis"
+commands.allow = ["run_diagnosis"]

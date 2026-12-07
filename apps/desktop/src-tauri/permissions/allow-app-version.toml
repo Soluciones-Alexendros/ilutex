@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "allow-app-version"
+description = "Permite app_version"
+commands.allow = ["app_version"]

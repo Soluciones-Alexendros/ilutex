@@ -54,8 +54,13 @@ make lint
 make test
 make build
 make smoke
+make check-ui
 make validate
 ```
+
+**UI (mesa):** tokens VisualManual/`--il-*` (ADR 17–18), un solo botón principal
+(Fijar), literales y catálogos vía `make check-ui`; no scrapear textos de error
+en el frontend (códigos estables desde Rust).
 
 CI principal (`.github/workflows/ci.yml`): `quality`, `test`, `test-arm64`, `msrv`, `build`, `smoke`, `desktop` y `ci-gate`. El clippy de `quality` excluye `ilutex-desktop` (WebKit); ese crate se comprueba en `desktop`. Release queda en `release.yml`.
 
@@ -93,7 +98,7 @@ po/                   gettext (mesa; ADR 14)
 - Ante checks o workflows de CI duplicados, consolida o elimina la redundancia en lugar de dejar pipelines equivalentes en paralelo.
 - Ramas nuevas desde `main` para PRs de agente local usan el prefijo `cursor-alexendros/` (además del `cursor/…` de Cloud).
 - El tag/push de una versión solo se hace con autorización explícita del operador para esa versión.
-- Ante «Continua» o cadenas en paralelo, inventariar worktrees, PRs y `main` antes de relanzar; no duplicar PRs abiertas — continuar esas ramas.
+- Ante «Continua» o cadenas en paralelo, inventariar worktrees, PRs y `main` antes de relanzar; no duplicar PRs abiertas — continuar esas ramas. En esas cadenas, `gh` no interactivo (sin `--web`) y sin esperar confirmación humana; se puede apilar o rebasear sin bloquear por merges pendientes si los diffs no chocan.
 - Las suscripciones `subscribe_github_ci` / `subscribe_github_pr` las crea el agente padre; desde un subagente fallan.
 
 ## Learned Workspace Facts
@@ -101,6 +106,10 @@ po/                   gettext (mesa; ADR 14)
 - Remoto canónico en GitHub: `Soluciones-Alexendros/ilutex`.
 - El job `quality` incluye gitleaks (binario y action), `cargo-audit`, `cargo tarpaulin --fail-under 70` sobre `ilutex-core`, clippy del núcleo y de la bandeja, y el typecheck pnpm de la mesa. No hay `pip-audit` ni `unittest` de la GUI Python: `gui/` se retiró. WebKit, el `.deb` y la ventana mock viven en el job `desktop`.
 - `release.yml` firma artefactos con cosign keyless; el árbol tras `build --locked` debe quedar limpio, incluido `apps/desktop/src-tauri/gen/schemas/capabilities.json` alineado con la regeneración Tauri (p. ej. `core:window:allow-close`).
+- Empaquetado de release: `scripts/release-tree.sh` (`stage_release_tree` / `check_release_tree`); el instalador resuelve binarios del tarball vía `ILUTEX_RELEASE_DIR`.
 - Canales de distribución a alinear en instalador y docs: AUR, Debian/`cargo-deb`, paquetes npm por plataforma y pkgs Omarchy.
 - Cadenas de PRs en paralelo usan worktrees aislados bajo `ilutex-worktrees/<slug>/` desde `origin/main`; el workspace abierto puede no ser `main`.
 - Runtime `/run/ilutex` debe ser `0750 root:ilutex` (lock `0660`); modos más abiertos hacen que el CLI rechace escrituras.
+- Estado persistido usa `restore_policy` (p. ej. `user` / `never`); `restore_on_login` quedó migrado.
+- VisualManual vive en `apps/desktop/src/vendor/visualmanual/` (VERSION + hashes); CSP sin inline — `theme-boot.js` y CSSOM para color dinámico.
+- Mesa: color/brillo seleccionados quedan Pending hasta Fijar; las animaciones usan el color guardado. Prefs de UI (tema, efectos, atajos, recientes) en localStorage; `restore_policy` y bandeja en estado versionado.

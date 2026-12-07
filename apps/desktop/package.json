@@ -5,9 +5,13 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "test:ui": "playwright test --config=playwright.config.ts",
+    "test:ui:ci": "pnpm build && pnpm exec playwright install chromium && pnpm run test:ui"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.10.2",
+    "@playwright/test": "1.57.0",
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/cli": "2.13.0",
     "typescript": "5.9.3",

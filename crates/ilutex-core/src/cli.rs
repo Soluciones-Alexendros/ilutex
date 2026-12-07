@@ -523,6 +523,73 @@ pub(crate) fn exit_code(err: &Error) -> i32 {
     }
 }
 
+/// Gramática CLI: `ilutex: <qué falló>. <por qué>. <qué hacer>.`
+fn format_cli_error(err: &Error) -> String {
+    let raw = err.to_string();
+    let lower = raw.to_lowercase();
+    let (what, why, action) = if lower.contains("permission")
+        || lower.contains("permiso")
+        || lower.contains("eacces")
+        || lower.contains("hidraw")
+    {
+        (
+            "no pude escribir en el teclado",
+            "falta permiso sobre hidraw o el grupo ilutex",
+            "añade tu usuario al grupo (`sudo usermod -aG ilutex \"$USER\"`) y vuelve a iniciar sesión",
+        )
+    } else if lower.contains("0750")
+        || lower.contains("debe ser modo")
+        || (lower.contains("/run/ilutex") && lower.contains("modo"))
+    {
+        (
+            "el directorio de control no es seguro",
+            "se esperaba /run/ilutex en modo 0750 root:ilutex",
+            "reaplica tmpfiles (`sudo systemd-tmpfiles --create`)",
+        )
+    } else if lower.contains("writer.lock") || lower.contains("flock") || lower.contains("ocupado")
+    {
+        (
+            "otro proceso está escribiendo",
+            "el candado del escritor está tomado",
+            "espera unos segundos o ejecuta `ilutex stop`",
+        )
+    } else if lower.contains("desconect") || lower.contains("enodev") || lower.contains("enxio") {
+        (
+            "el teclado se desconectó",
+            "el dispositivo HID ya no responde",
+            "reconecta el USB y comprueba con `ilutex info`",
+        )
+    } else if lower.contains("no encontr")
+        || lower.contains("not found")
+        || lower.contains("ausente")
+    {
+        (
+            "no encuentro el teclado",
+            "ningún hidraw coincide con el perfil LampArray",
+            "comprueba el cable y ejecuta `ilutex info`",
+        )
+    } else if matches!(err, Error::Usage) {
+        (
+            "uso incorrecto",
+            "faltan argumentos o el comando no existe",
+            "consulta `ilutex --help`",
+        )
+    } else if matches!(err, Error::Invalid(_)) {
+        (
+            "valor inválido",
+            raw.as_str(),
+            "corrige el argumento y reintenta",
+        )
+    } else {
+        (
+            "la operación falló",
+            raw.as_str(),
+            "reintenta o ejecuta `ilutex info`",
+        )
+    };
+    format!("{BIN}: {what}. {why}. {action}.")
+}
+
 /// Punto de entrada: traduce el resultado a stderr y al código de salida
 /// (2 para uso o valor inválido, 1 para fallos de ejecución).
 pub fn main() {
@@ -531,7 +598,7 @@ pub fn main() {
         Err(Error::Usage) => usage(),
         Err(e) => {
             let code = exit_code(&e);
-            let _ = writeln!(io::stderr(), "{BIN}: {e}");
+            let _ = writeln!(io::stderr(), "{}", format_cli_error(&e));
             std::process::exit(code);
         }
     }
@@ -1269,10 +1336,14 @@ mod tests {
             };
             assert_eq!(exit_code(&err), 2, "argv={argv:?}");
             // Mismo formato de stderr que el brazo Err(e) de `main`.
-            let line = format!("{BIN}: {err}");
+            let line = format_cli_error(&err);
             assert!(
                 line.starts_with(&format!("{BIN}: ")),
                 "stderr simulado: {line}"
+            );
+            assert!(
+                line.contains(". "),
+                "gramática qué/por qué/qué hacer: {line}"
             );
             assert_ne!(err.to_string(), "");
         }

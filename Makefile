@@ -1,4 +1,4 @@
-.PHONY: lint test smoke build validate help i18n check-i18n check-version check-installed
+.PHONY: lint test smoke build validate help i18n check-i18n check-ui check-version check-installed
 
 CARGO := cargo
 PO_FILES := $(wildcard po/*.po)
@@ -41,6 +41,9 @@ i18n: ## Regenera po/ desde el diccionario de la mesa TS
 check-i18n: ## Verifica los catálogos y que el .pot esté sincronizado
 	@for po in $(PO_FILES); do msgfmt -c -o /dev/null "$$po" && echo "    ok: $$po"; done
 	@python3 scripts/check-i18n.py --extract
+
+check-ui: ## Hashes VisualManual, literales il-*, i18n es/en y textos prohibidos
+	python3 scripts/check-ui.py
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-12s\033[0m %s\n", $$1, $$2}'
