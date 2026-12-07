@@ -1,0 +1,16 @@
+{
+  "name": "ilutex-ui-tests",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.0.0",
+  "scripts": {
+    "test:unit": "node --test src/*.test.js",
+    "test:contrast": "node src/check-contrast.js",
+    "test:lint-ui": "node src/check-no-innerhtml.js && node src/check-capabilities-golden.js",
+    "test:l0": "pnpm run test:lint-ui && pnpm run test:contrast"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.10.2",
+    "@playwright/test": "1.57.0"
+  }
+}

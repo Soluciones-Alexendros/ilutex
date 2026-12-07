@@ -18,6 +18,8 @@
     "allow-permission-help",
     "allow-run-diagnosis",
     "allow-app-version",
+    "allow-parse-color",
+    "allow-ui-variant",
     "core:window:allow-close"
   ]
 }

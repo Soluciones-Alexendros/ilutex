@@ -147,6 +147,12 @@
           "markdownDescription": "Enables the get_status command without any pre-configured scope."
         },
         {
+          "description": "Permite el comando parse_color",
+          "type": "string",
+          "const": "allow-parse-color",
+          "markdownDescription": "Permite el comando parse_color"
+        },
+        {
           "description": "Permite permission_help",
           "type": "string",
           "const": "allow-permission-help",
@@ -205,6 +211,12 @@
           "type": "string",
           "const": "allow-stop-animation",
           "markdownDescription": "Permite stop_animation"
+        },
+        {
+          "description": "Permite el comando ui_variant",
+          "type": "string",
+          "const": "allow-ui-variant",
+          "markdownDescription": "Permite el comando ui_variant"
         },
         {
           "description": "Denies the get_status command without any pre-configured scope.",

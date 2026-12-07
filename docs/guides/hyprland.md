@@ -24,9 +24,14 @@ No fuerces `GDK_BACKEND=x11` en el uso normal. Identidad de aplicación:
 
 ```bash
 ilutex-gui
-# o solo bandeja, si hay host StatusNotifier:
+# bandeja: proceso aparte (StatusNotifier / ksni)
+ilutex-gui-tray
+# o el lanzador legacy:
 ilutex-gui --tray
 ```
+
+La bandeja depende de un host StatusNotifier. Sin él (algunos perfiles
+Hyprland), el menú no aparece; la mesa de luz sigue usable.
 
 ## Bandeja: usa la que ya trae tu escritorio
 

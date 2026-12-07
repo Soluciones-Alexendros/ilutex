@@ -8,7 +8,7 @@
 | Criterio | Implementación | Estado |
 |---|---|---|
 | Foco visible | `:focus-visible` en botones y swatches CSS | ✅ en código |
-| Contraste texto | `color-scheme: light dark` + `@media (prefers-contrast: more)` | ⚠️ pendiente medición |
+| Contraste texto | Manifiesto `tools/ui-tests/contrast-pairs.json` vía `make ui-l0` | ✅ gate L0 |
 | `forced-colors` | reglas en `styles.css` | ✅ en código |
 | Nombres accesibles | `aria-label` en swatches; `aria-live` en estado | ✅ en código |
 | Teclado | botones nativos HTML; slider `input type=range` | ⚠️ tab order parcial |

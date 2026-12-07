@@ -5,8 +5,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ilutex 4.0.0\n"
 "Report-Msgid-Bugs-To: https://github.com/Soluciones-Alexendros/ilutex/issues\n"
-"POT-Creation-Date: 2026-12-07 01:37+0100\n"
-"PO-Revision-Date: 2026-12-07 01:37+0100\n"
+"POT-Creation-Date: 2026-12-07 13:43+0100\n"
+"PO-Revision-Date: 2026-12-07 13:43+0100\n"
 "Last-Translator: Alexendros <operaciones@alexendros.dev>\n"
 "Language-Team: Spanish\n"
 "Language: es\n"
@@ -14,6 +14,18 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: apps/desktop/src/i18n.ts (Actions)
+msgid "Actions"
+msgstr "Acciones"
+
+#: apps/desktop/src/i18n.ts (ApplyToKeyboard)
+msgid "Apply to keyboard"
+msgstr "Aplicar al teclado"
+
+#: apps/desktop/src/i18n.ts (ApproxPreview)
+msgid "Approximate preview"
+msgstr "Vista aproximada"
 
 #: apps/desktop/src/i18n.ts (Autostart)
 msgid "Launch tray at login"
@@ -27,6 +39,10 @@ msgstr "Bandeja al inicio no disponible sin systemd."
 msgid "Requires a user systemd unit when available."
 msgstr "Requiere unidad systemd de usuario cuando está disponible."
 
+#: apps/desktop/src/i18n.ts (BaseColor)
+msgid "Base color"
+msgstr "Color base"
+
 #: apps/desktop/src/i18n.ts (Breathe)
 msgid "Breathe"
 msgstr "Respirar"
@@ -35,13 +51,33 @@ msgstr "Respirar"
 msgid "Brightness"
 msgstr "Brillo"
 
+#: apps/desktop/src/i18n.ts (Checking)
+msgid "Checking…"
+msgstr "Comprobando…"
+
 #: apps/desktop/src/i18n.ts (CloseHelp)
 msgid "Close"
 msgstr "Cerrar"
 
+#: apps/desktop/src/i18n.ts (ColorPicker)
+msgid "Color picker"
+msgstr "Selector de color"
+
+#: apps/desktop/src/i18n.ts (Continuous)
+msgid "Continuous"
+msgstr "Continuo"
+
+#: apps/desktop/src/i18n.ts (CopyRemedy)
+msgid "Copy remedy"
+msgstr "Copiar remedio"
+
 #: apps/desktop/src/i18n.ts (CopyReport)
 msgid "Copy report"
 msgstr "Copiar informe"
+
+#: apps/desktop/src/i18n.ts (CustomColor)
+msgid "Custom color"
+msgstr "Color personalizado"
 
 #: apps/desktop/src/i18n.ts (DeviceConnected)
 msgid "AERO X16"
@@ -74,6 +110,14 @@ msgstr "Unidades de usuario"
 #: apps/desktop/src/i18n.ts (Diagnosis)
 msgid "Diagnosis"
 msgstr "Diagnóstico"
+
+#: apps/desktop/src/i18n.ts (DiagnosisSimulation)
+msgid "Diagnosis skipped in simulation"
+msgstr "Diagnóstico omitido en simulación"
+
+#: apps/desktop/src/i18n.ts (Effect)
+msgid "Effect"
+msgstr "Efecto"
 
 #: apps/desktop/src/i18n.ts (Effects)
 msgid "Stage effects"
@@ -243,9 +287,33 @@ msgstr "No encuentro el teclado"
 msgid "Technical detail"
 msgstr "Detalle técnico"
 
+#: apps/desktop/src/i18n.ts (ExternalChanged)
+msgid "The keyboard changed from another source"
+msgstr "El teclado cambió desde otra fuente"
+
 #: apps/desktop/src/i18n.ts (Fix)
 msgid "Set light"
 msgstr "Fijar"
+
+#: apps/desktop/src/i18n.ts (HexHelp)
+msgid "6 hex digits, e.g. 7C6CFF"
+msgstr "6 dígitos hex, p. ej. 7C6CFF"
+
+#: apps/desktop/src/i18n.ts (HexInvalid)
+msgid "Invalid color"
+msgstr "Color no válido"
+
+#: apps/desktop/src/i18n.ts (KeepChanges)
+msgid "Keep my changes"
+msgstr "Mantener mis cambios"
+
+#: apps/desktop/src/i18n.ts (NudgeMinus1)
+msgid "Lower brightness by 1 point"
+msgstr "Bajar el brillo 1 punto"
+
+#: apps/desktop/src/i18n.ts (NudgePlus1)
+msgid "Raise brightness by 1 point"
+msgstr "Subir el brillo 1 punto"
 
 #: apps/desktop/src/i18n.ts (Off)
 msgid "Turn off"
@@ -258,6 +326,46 @@ msgstr "La animación usa el color guardado mientras hay un pendiente."
 #: apps/desktop/src/i18n.ts (PrefNote)
 msgid "Color and brightness are a preference, not a measurement."
 msgstr "El color y el brillo son preferencia, no una medición."
+
+#: apps/desktop/src/i18n.ts (PresetBlue)
+msgid "Blue"
+msgstr "Azul"
+
+#: apps/desktop/src/i18n.ts (PresetCyan)
+msgid "Cyan"
+msgstr "Cian"
+
+#: apps/desktop/src/i18n.ts (PresetGreen)
+msgid "Green"
+msgstr "Verde"
+
+#: apps/desktop/src/i18n.ts (PresetOrange)
+msgid "Orange"
+msgstr "Naranja"
+
+#: apps/desktop/src/i18n.ts (PresetPink)
+msgid "Pink"
+msgstr "Rosa"
+
+#: apps/desktop/src/i18n.ts (PresetPurple)
+msgid "Purple"
+msgstr "Púrpura"
+
+#: apps/desktop/src/i18n.ts (PresetRed)
+msgid "Red"
+msgstr "Rojo"
+
+#: apps/desktop/src/i18n.ts (PresetTungsten)
+msgid "Tungsten"
+msgstr "Tungsteno"
+
+#: apps/desktop/src/i18n.ts (PresetUltraviolet)
+msgid "Ultraviolet"
+msgstr "Ultravioleta"
+
+#: apps/desktop/src/i18n.ts (PresetWhite)
+msgid "White"
+msgstr "Blanco"
 
 #: apps/desktop/src/i18n.ts (Presets)
 msgid "Presets"
@@ -275,9 +383,21 @@ msgstr "Arcoíris"
 msgid "Reapply"
 msgstr "Reaplicar"
 
+#: apps/desktop/src/i18n.ts (ReapplySaved)
+msgid "Reapply saved color"
+msgstr "Reaplicar color guardado"
+
 #: apps/desktop/src/i18n.ts (ReducedMotionPreview)
 msgid "Static preview (reduced motion)"
 msgstr "Vista previa fija (menos movimiento)"
+
+#: apps/desktop/src/i18n.ts (ReportCopied)
+msgid "Report copied"
+msgstr "Informe copiado"
+
+#: apps/desktop/src/i18n.ts (ReportCopyFailed)
+msgid "Could not copy"
+msgstr "No se pudo copiar"
 
 #: apps/desktop/src/i18n.ts (RestoreHelp)
 msgid "Writes restore_policy in saved state."
@@ -287,6 +407,10 @@ msgstr "Escribe restore_policy en el estado guardado."
 msgid "Reapply color at login"
 msgstr "Al iniciar sesión: reaplicar color"
 
+#: apps/desktop/src/i18n.ts (Retry)
+msgid "Retry"
+msgstr "Reintentar"
+
 #: apps/desktop/src/i18n.ts (RunDiagnosis)
 msgid "Run checks"
 msgstr "Ejecutar comprobaciones"
@@ -295,9 +419,17 @@ msgstr "Ejecutar comprobaciones"
 msgid "Saving…"
 msgstr "Guardando…"
 
+#: apps/desktop/src/i18n.ts (ScaledPreview)
+msgid "Scaled preview"
+msgstr "Vista previa escalada"
+
 #: apps/desktop/src/i18n.ts (Settings)
 msgid "Settings"
 msgstr "Ajustes"
+
+#: apps/desktop/src/i18n.ts (ShortcutApplyAction)
+msgid "Apply continuous light with the current color"
+msgstr "Aplicar luz continua con el color actual"
 
 #: apps/desktop/src/i18n.ts (ShortcutBright)
 msgid "+ / − · Ctrl+↑/↓"
@@ -306,6 +438,10 @@ msgstr "+ / − · Ctrl+↑/↓"
 #: apps/desktop/src/i18n.ts (ShortcutBrightAction)
 msgid "Raise or lower brightness"
 msgstr "Subir o bajar el brillo"
+
+#: apps/desktop/src/i18n.ts (ShortcutBrightActionV2)
+msgid "±1 with +/-; ±10 with PageUp/PageDown"
+msgstr "±1 con +/-; ±10 con RePág/AvPág"
 
 #: apps/desktop/src/i18n.ts (ShortcutFix)
 msgid "Enter / Space"
@@ -367,6 +503,10 @@ msgstr "Estudio"
 msgid "Applied"
 msgstr "Aplicado"
 
+#: apps/desktop/src/i18n.ts (StateAppliedAt)
+msgid "Applied at"
+msgstr "Aplicado a las"
+
 #: apps/desktop/src/i18n.ts (StateApplying)
 msgid "Applying…"
 msgstr "Aplicando…"
@@ -374,6 +514,14 @@ msgstr "Aplicando…"
 #: apps/desktop/src/i18n.ts (StateBreathing)
 msgid "Breathing"
 msgstr "Respirando"
+
+#: apps/desktop/src/i18n.ts (StateBusy)
+msgid "Busy"
+msgstr "Ocupado"
+
+#: apps/desktop/src/i18n.ts (StateLoading)
+msgid "Loading…"
+msgstr "Cargando…"
 
 #: apps/desktop/src/i18n.ts (StateNoAccess)
 msgid "No access"
@@ -418,3 +566,11 @@ msgstr "Claro"
 #: apps/desktop/src/i18n.ts (ThemeSystem)
 msgid "System"
 msgstr "Sistema"
+
+#: apps/desktop/src/i18n.ts (UnappliedChanges)
+msgid "Unapplied changes"
+msgstr "Cambios sin aplicar"
+
+#: apps/desktop/src/i18n.ts (UseKeyboard)
+msgid "Use keyboard"
+msgstr "Usar el del teclado"

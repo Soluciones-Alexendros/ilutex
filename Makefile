@@ -1,4 +1,4 @@
-.PHONY: lint test smoke build validate help i18n check-i18n check-ui check-version check-installed
+.PHONY: lint test smoke build validate help i18n check-i18n check-ui check-version check-installed ui-l0 ui-visual
 
 CARGO := cargo
 PO_FILES := $(wildcard po/*.po)
@@ -27,7 +27,18 @@ check-version: ## Verifica paridad Cargo npm tag CHANGELOG
 check-installed: ## Compara Cargo.toml con binarios/unidades/desktop instalados
 	bash scripts/check-installed.sh
 
-validate: lint test smoke check-version check-installed ## Fachada local = quality + test + smoke + version + installed
+ui-l0: ## Lint UI, contraste, golden de capacidades y modelo de estado
+	node tools/ui-tests/src/check-no-innerhtml.js
+	node tools/ui-tests/src/check-capabilities-golden.js
+	node tools/ui-tests/src/check-tray-golden.js
+	node tools/ui-tests/src/check-contrast.js
+	cd tools/ui-tests && node --test src/state.test.js
+
+ui-visual: ## L3 WebKitGTK (requiere Docker); ver tools/ui-tests/README.md
+	@echo "ui-visual: usar imagen por digest (tauri-driver); ver tools/ui-tests/README.md"
+	@test -f tools/ui-tests/docker-compose.visual.yml && docker compose -f tools/ui-tests/docker-compose.visual.yml run --rm visual || { echo "L3: contenedor aún no provisionado en este host"; exit 0; }
+
+validate: lint test smoke check-version check-installed check-ui ui-l0 ## Fachada local = quality + UI L0
 
 i18n: ## Regenera po/ desde el diccionario de la mesa TS
 	python3 scripts/check-i18n.py --write

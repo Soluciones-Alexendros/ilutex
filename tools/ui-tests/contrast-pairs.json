@@ -1,0 +1,92 @@
+{
+  "themes": {
+    "light": {
+      "text": [
+        ["--ds-foreground", "--ds-background", 4.5],
+        ["--ds-foreground", "--ds-card", 4.5],
+        ["--ds-muted-foreground", "--ds-background", 4.5],
+        ["--ds-muted-foreground", "--ds-card", 4.5],
+        ["--ds-primary-foreground", "--ds-primary", 4.5],
+        ["--ds-success", "--ds-background", 4.5],
+        ["--ds-danger", "--ds-background", 4.5]
+      ],
+      "ui": [
+        ["--ds-border", "--ds-background", 3.0],
+        ["--ds-border", "--ds-card", 3.0],
+        ["--ds-primary", "--ds-background", 3.0],
+        ["--ds-primary", "--ds-card", 3.0]
+      ]
+    },
+    "dark": {
+      "text": [
+        ["--ds-foreground", "--ds-background", 4.5],
+        ["--ds-foreground", "--ds-card", 4.5],
+        ["--ds-muted-foreground", "--ds-background", 4.5],
+        ["--ds-muted-foreground", "--ds-card", 4.5],
+        ["--ds-primary-foreground", "--ds-primary", 4.5],
+        ["--ds-success", "--ds-background", 4.5],
+        ["--ds-danger", "--ds-background", 4.5]
+      ],
+      "ui": [
+        ["--ds-border", "--ds-background", 3.0],
+        ["--ds-border", "--ds-card", 3.0],
+        ["--ds-primary", "--ds-background", 3.0],
+        ["--ds-primary", "--ds-card", 3.0]
+      ]
+    },
+    "contrast-more-light": {
+      "text": [
+        ["--ds-foreground", "--ds-background", 4.5],
+        ["--ds-muted-foreground", "--ds-background", 4.5]
+      ],
+      "ui": [
+        ["--ds-border", "--ds-background", 3.0]
+      ]
+    },
+    "contrast-more-dark": {
+      "text": [
+        ["--ds-foreground", "--ds-background", 4.5],
+        ["--ds-muted-foreground", "--ds-background", 4.5]
+      ],
+      "ui": [
+        ["--ds-border", "--ds-background", 3.0]
+      ]
+    }
+  },
+  "resolved": {
+    "light": {
+      "--ds-background": "oklch(1 0 0)",
+      "--ds-foreground": "oklch(0.141 0 0)",
+      "--ds-card": "oklch(0.985 0 0)",
+      "--ds-muted-foreground": "oklch(0.442 0 0)",
+      "--ds-primary": "oklch(0.141 0 0)",
+      "--ds-primary-foreground": "oklch(0.985 0 0)",
+      "--ds-border": "oklch(0.552 0 0)",
+      "--ds-success": "oklch(0.45 0.1 164)",
+      "--ds-danger": "oklch(0.505 0.19 27.5)"
+    },
+    "dark": {
+      "--ds-background": "oklch(0.141 0 0)",
+      "--ds-foreground": "oklch(0.985 0 0)",
+      "--ds-card": "oklch(0.21 0 0)",
+      "--ds-muted-foreground": "oklch(0.712 0 0)",
+      "--ds-primary": "oklch(0.985 0 0)",
+      "--ds-primary-foreground": "oklch(0.141 0 0)",
+      "--ds-border": "oklch(0.712 0 0)",
+      "--ds-success": "oklch(0.787 0.104 158)",
+      "--ds-danger": "oklch(0.757 0.146 31)"
+    },
+    "contrast-more-light": {
+      "--ds-background": "#ffffff",
+      "--ds-foreground": "#000000",
+      "--ds-muted-foreground": "#595959",
+      "--ds-border": "#767676"
+    },
+    "contrast-more-dark": {
+      "--ds-background": "#000000",
+      "--ds-foreground": "#ffffff",
+      "--ds-muted-foreground": "#a2a2a2",
+      "--ds-border": "#a2a2a2"
+    }
+  }
+}

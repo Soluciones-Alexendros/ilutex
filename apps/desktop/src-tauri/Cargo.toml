@@ -30,6 +30,7 @@ ilutex-animctl = { path = "../../../crates/ilutex-animctl", version = "4.0.0" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 tauri = { version = "=2.13.0", features = [] }
+tauri-plugin-single-instance = "2"
 
 # El workspace ignora perfiles no raíz; se documentan aquí para empaquetado local.
 [profile.release]

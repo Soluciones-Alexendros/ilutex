@@ -33,12 +33,20 @@
 - Un cambio visual pendiente no se anuncia como aplicado.
 - Si la aplicación falla, se revierte o se marca el error; no se finge éxito
   (incluye el control de brillo: vuelve al último porcentaje confirmado).
-- Los atajos publicados en el README (`?`/`F1`, `Ctrl+Q`, `Q` opcional,
-  `Ctrl+1…9`/`Ctrl+0`, `+`/`−` con foco, `Ctrl+↑/↓`, Enter/Espacio, flechas,
+- Los atajos publicados en el README (`?`/`F1`, `Ctrl+Q`,
+  `Ctrl+1…9`/`Ctrl+0`, `+`/`−` con foco, `Ctrl+↑/↓`, PageUp/PageDown = ±10 en
+  el control de brillo, Enter = aplicar salvo foco en botón, flechas,
   Inicio/Fin) son los de la mesa Tauri; no se documentan atajos que la
-  ventana no implemente.
-- Seleccionar color o brillo deja el estudio en **Pendiente**; solo **Fijar**
-  (y las acciones que escriben: animación, reaplicar, apagar) tocan el HID.
+  ventana no implemente. Atajos de carácter inactivos en campos editables
+  (WCAG 2.1.4). `Q` sin modificador solo en v1 si el ajuste de una tecla está
+  activo; v2 usa solo `Ctrl+Q` (con confirmación si hay cambios sin aplicar).
+- Seleccionar color o brillo deja el estudio en **Pendiente** / «Cambios sin
+  aplicar»; solo **Fijar** / **Aplicar al teclado** (y las acciones que
+  escriben: animación, reaplicar, apagar) tocan el HID.
+- Vista previa v2: opacidad aproximada
+  `o = 0.15 + 0.85 * (b/100)^(1/2.2)`; la cifra de brillo en texto es la real.
+  Etiqueta «Vista aproximada». El modo Continuo del radiogroup equivale a
+  `set` / modo `fijar` en el backend.
 - La bandeja no inventa el modo `breathe` ante una animación desconocida.
 
 ## Sesión y preferencias
