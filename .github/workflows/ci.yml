@@ -273,7 +273,8 @@ jobs:
 
   desktop:
     name: desktop
-    runs-on: ubuntu-latest
+    # Playwright 1.57 no instala Chromium en ubuntu-26.04 (ubuntu-latest hoy).
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
