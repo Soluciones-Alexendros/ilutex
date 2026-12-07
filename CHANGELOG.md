@@ -4,6 +4,14 @@ La fuente de verdad son los tags y `git-cliff`. Resumen:
 
 ## [Unreleased]
 
+### Interfaz
+
+- Mesa sobre VisualManual 2.0.0 vendorizado (`make check-ui`, tokens `--il-*`).
+- Estados visibles (Pendiente / Aplicado / Sin acceso…), avisos por código estable y dos toques (Fijar escribe).
+- Chip de color base al 100 %, paleta de 10 radios, diagnóstico en la ventana.
+- Atajos: `Ctrl+0`, `Ctrl+Q`, `Ctrl+↑/↓`, `F1`; preferencias de UI en `localStorage`.
+- CLI con gramática `qué falló. por qué. qué hacer.`; bandeja con vocabulario alineado.
+
 ## [4.0.0] — (preparado, sin tag)
 
 - **Mesa Tauri:** sustituye la GUI Python GTK4; `ilutex-gui` enlaza el núcleo Rust; WebKitGTK 4.1.

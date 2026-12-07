@@ -1,5 +1,6 @@
 export type Preset = { name: string; hex: string };
 
+/** Diez predefinidos con nombre; el negro lo cubre «Apagar». */
 export const PRESETS: Preset[] = [
   { name: "White", hex: "ffffff" },
   { name: "Tungsten", hex: "ffb86b" },
@@ -11,5 +12,4 @@ export const PRESETS: Preset[] = [
   { name: "Blue", hex: "0000ff" },
   { name: "Cyan", hex: "00ffff" },
   { name: "Green", hex: "00ff00" },
-  { name: "Off", hex: "000000" },
 ];

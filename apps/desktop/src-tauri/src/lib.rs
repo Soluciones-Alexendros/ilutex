@@ -75,12 +75,12 @@ impl Backend for RealBackend {
     }
 
     fn set_color(&self, rgb: Rgb) -> Result<(), String> {
-        api::set_color(rgb).map_err(|e| permissions::explain_error(&e.to_string()))
+        api::set_color(rgb).map_err(|e| String::from(permissions::map_error(&e.to_string())))
     }
 
     fn status(&self) -> Result<StatusDto, String> {
         let mut dto = api::status()
-            .map_err(|e| permissions::explain_error(&e.to_string()))
+            .map_err(|e| String::from(permissions::map_error(&e.to_string())))
             .map(|s| StatusDto::from_persisted(s, self.name()))?;
         // La ventana muestra activa mientras el controlador aún no ha terminado.
         match self.anim.phase() {
@@ -90,7 +90,7 @@ impl Backend for RealBackend {
                 }
             }
             Phase::Failed(msg) => {
-                return Err(permissions::explain_error(&msg));
+                return Err(String::from(permissions::map_error(&msg)));
             }
             Phase::Idle | Phase::Finished => {}
         }
@@ -112,11 +112,13 @@ impl Backend for RealBackend {
     fn start_animation(&self, mode: &str) -> Result<(), String> {
         self.anim
             .start(mode)
-            .map_err(|e| permissions::explain_error(&e))
+            .map_err(|e| String::from(permissions::map_error(&e)))
     }
 
     fn stop_animation(&self) -> Result<(), String> {
-        self.anim.stop().map_err(|e| permissions::explain_error(&e))
+        self.anim
+            .stop()
+            .map_err(|e| String::from(permissions::map_error(&e)))
     }
 }
 
@@ -224,7 +226,7 @@ fn phase_label(phase: &Phase) -> String {
 }
 
 fn map_cli_err(r: Result<(), String>) -> Result<(), String> {
-    r.map_err(|e| permissions::explain_error(&e))
+    r.map_err(|e| String::from(permissions::map_error(&e)))
 }
 
 #[tauri::command]
@@ -296,6 +298,96 @@ async fn permission_help() -> String {
     permissions::permission_help()
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct DiagnosisLine {
+    pub id: String,
+    pub ok: bool,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct DiagnosisDto {
+    pub lines: Vec<DiagnosisLine>,
+}
+
+/// Cinco comprobaciones de acceso (solo lectura).
+#[tauri::command]
+async fn run_diagnosis() -> Result<DiagnosisDto, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let mut lines = Vec::new();
+        let status = api::status();
+        let keyboard_ok = status.is_ok();
+        lines.push(DiagnosisLine {
+            id: "keyboard".into(),
+            ok: keyboard_ok,
+            detail: match &status {
+                Ok(s) => format!("detectado · {}", s.base_hex),
+                Err(e) => e.to_string(),
+            },
+        });
+        // Hidraw / grupo / candado se infieren del mensaje si falla el status.
+        let err = status
+            .as_ref()
+            .err()
+            .map(|e| e.to_string())
+            .unwrap_or_default();
+        let lower = err.to_lowercase();
+        let hidraw_ok = keyboard_ok || !lower.contains("hidraw") && !lower.contains("permission");
+        lines.push(DiagnosisLine {
+            id: "hidraw".into(),
+            ok: keyboard_ok || hidraw_ok,
+            detail: if keyboard_ok {
+                "nodo accesible".into()
+            } else if lower.contains("permission") || lower.contains("hidraw") {
+                err.clone()
+            } else {
+                "sin evidencia de denegación hidraw".into()
+            },
+        });
+        let group_ok = !lower.contains("grupo ilutex");
+        lines.push(DiagnosisLine {
+            id: "group".into(),
+            ok: group_ok,
+            detail: if group_ok {
+                "sin rechazo por grupo".into()
+            } else {
+                err.clone()
+            },
+        });
+        let dir_ok = !lower.contains("0750") && !lower.contains("modo");
+        lines.push(DiagnosisLine {
+            id: "lockdir".into(),
+            ok: dir_ok,
+            detail: if dir_ok {
+                "sin rechazo de modo /run/ilutex".into()
+            } else {
+                err.clone()
+            },
+        });
+        let systemd_ok = matches!(
+            autostart::resolve_mechanism(),
+            autostart::Mechanism::Systemd
+        );
+        lines.push(DiagnosisLine {
+            id: "systemd".into(),
+            ok: systemd_ok,
+            detail: if systemd_ok {
+                "unidad de usuario visible".into()
+            } else {
+                "sin systemd de usuario; bandeja al inicio vía XDG o deshabilitada".into()
+            },
+        });
+        Ok(DiagnosisDto { lines })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn app_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
+
 #[tauri::command]
 async fn set_brightness(pct: u32, handle: State<'_, BackendHandle>) -> Result<(), String> {
     let backend = handle.0.clone();
@@ -364,6 +456,8 @@ pub fn run() {
             restore_color,
             power_off,
             animation_phase,
+            run_diagnosis,
+            app_version,
         ])
         .run(tauri::generate_context!())
         .expect("error al ejecutar ilutex-gui");

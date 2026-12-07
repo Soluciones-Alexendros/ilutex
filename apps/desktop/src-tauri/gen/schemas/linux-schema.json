@@ -129,6 +129,12 @@
           "markdownDescription": "Permite animation_phase"
         },
         {
+          "description": "Permite app_version",
+          "type": "string",
+          "const": "allow-app-version",
+          "markdownDescription": "Permite app_version"
+        },
+        {
           "description": "Permite get_prefs",
           "type": "string",
           "const": "allow-get-prefs",
@@ -169,6 +175,12 @@
           "type": "string",
           "const": "allow-run-animation",
           "markdownDescription": "Permite run_animation"
+        },
+        {
+          "description": "Permite run_diagnosis",
+          "type": "string",
+          "const": "allow-run-diagnosis",
+          "markdownDescription": "Permite run_diagnosis"
         },
         {
           "description": "Permite set_brightness",

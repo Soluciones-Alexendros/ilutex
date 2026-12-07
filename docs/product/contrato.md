@@ -33,9 +33,12 @@
 - Un cambio visual pendiente no se anuncia como aplicado.
 - Si la aplicación falla, se revierte o se marca el error; no se finge éxito
   (incluye el control de brillo: vuelve al último porcentaje confirmado).
-- Los atajos publicados en el README (`?`, `Q`, `Ctrl+1…9`, `+`/`−`,
-  Enter/Espacio, flechas) son los de la mesa Tauri; no se documentan
-  atajos que la ventana no implemente.
+- Los atajos publicados en el README (`?`/`F1`, `Ctrl+Q`, `Q` opcional,
+  `Ctrl+1…9`/`Ctrl+0`, `+`/`−` con foco, `Ctrl+↑/↓`, Enter/Espacio, flechas,
+  Inicio/Fin) son los de la mesa Tauri; no se documentan atajos que la
+  ventana no implemente.
+- Seleccionar color o brillo deja el estudio en **Pendiente**; solo **Fijar**
+  (y las acciones que escriben: animación, reaplicar, apagar) tocan el HID.
 - La bandeja no inventa el modo `breathe` ante una animación desconocida.
 
 ## Sesión y preferencias

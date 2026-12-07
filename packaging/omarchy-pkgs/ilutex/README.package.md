@@ -12,7 +12,7 @@ no daemon, no udev helper, no crate.
 Every command that writes takes the same `flock` on
 `/run/ilutex/writer.lock` before it touches the device, so two invocations —
 or the window and an animation — can never interleave reports. The file comes
-from `tmpfiles.d` (`0660 root:ilutex`, directory `0770`), and the binary
+from `tmpfiles.d` (`0660 root:ilutex`, directory `0750`), and the binary
 refuses to write if the directory or the file has any other shape. There is no
 fallback to `/var/tmp`.
 

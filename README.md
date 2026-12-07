@@ -125,16 +125,16 @@ Contrato de brillo, apagado, restauración y JSON:
 | `ilutex info` | Muestra dispositivo y estado |
 | `ilutex-gui --tray` | Mesa de luz (solo bandeja con `--tray`) |
 
-Atajos de la GUI: `Ctrl+1…9` elige predefinido, `+`/`−` ajusta brillo, `?` muestra ayuda, `Q` sale.
+Atajos de la GUI: `Ctrl+1…9` y `Ctrl+0` eligen predefinido, `+`/`−` (con foco en estudio o brillo) y `Ctrl+↑/↓` ajustan brillo, `?`/`F1` muestran ayuda, `Ctrl+Q` (y `Q` si los atajos de una tecla están activos) sale. Elegir color o brillo deja **Pendiente**; solo **Fijar** escribe.
 
 | Atajo | Acción |
 |---|---|
-| `?` / `Shift + /` | Tabla de atajos en pantalla |
-| `Q` | Salir (pregunta si hay un cambio de brillo pendiente) |
+| `?` / `F1` | Tabla de atajos en pantalla |
+| `Ctrl+Q` (y `Q` si aplica) | Salir (pregunta si hay un cambio pendiente) |
 | `Enter` / `Espacio` | Fijar luz continua con el color actual |
-| `Ctrl + 1…9` | Elegir predefinido por posición (1 = primero) |
-| `+` / `−` | Subir o bajar el brillo |
-| Flechas | Recorrer los predefinidos |
+| `Ctrl+1…9`, `Ctrl+0` | Elegir predefinido por posición (0 = décimo) |
+| `+` / `−` · `Ctrl+↑` / `Ctrl+↓` | Subir o bajar el brillo |
+| Flechas · Inicio · Fin | Recorrer los predefinidos |
 
 Idioma: la mesa de luz sigue el locale del sistema y trae catálogos
 completos en **español** e **inglés** (cae a español si el locale no está

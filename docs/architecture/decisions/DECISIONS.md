@@ -6,7 +6,7 @@
 | 2 | Cargo con cero dependencias | Aceptada, enmendada | `[dependencies]` vacío en `ilutex-core` y binario `ilutex`; `criterion` solo en dev del núcleo. `ilutex-desktop` queda fuera del candado. |
 | 3 | Instancia única vía pidfile validado | Mecanismo sustituido por ADR 13 | Invariante: una sola animación viva. El mecanismo `create_new`+pidfile queda sustituido por bloqueo con descriptor (`flock`). |
 | 4 | Brillo por escala RGB persistente | Aceptada | Sin canal de brillo en firmware, el % escala el RGB y persiste. |
-| 5 | GUI: mesa de luz con light-stage | Aceptada | Fijar luz en <2 s con vista previa fiel, sin prueba-error. |
+| 5 | GUI: mesa de luz con light-stage | Aceptada, enmendada | Fijar luz en <2 s; el chip al 100 % gana a la simulación oscura (ADR 17). |
 | 6 | Transporte HID abstracto y parada limpia | Aceptada | `HidTransport` testeable sin hardware y ciclo de vida determinista. |
 | 7 | CLI estructurada sin dependencias | Aceptada | `enum Command` + parser manual con mismos textos y salidas. |
 | 8 | Protocolo centralizado en `protocol.rs` | Aceptada | Un solo archivo dueño de los bytes del cable, sin literales duplicados. |
@@ -15,9 +15,11 @@
 | 11 | Cota `HID_IOCTL_MAX_LEN` en el ioctl | Aceptada | Rechazar en construcción lo que el campo size de 14 bits no puede codificar. |
 | 12 | Alineación al canon P0+P1+P2 | Aceptada | Jobs `quality`/`test`/`build`/`smoke`, docs canónicos y Renovate; sin clonar stacks ajenos. |
 | 13 | Exclusión por descriptor y un solo escritor | Aceptada, enmendada | Todo escritor HID toma el mismo `flock` en `/run/ilutex/writer.lock`. Sin daemon. La sesión activa no es una política adicional. |
-| 14 | i18n de la GUI: msgids en inglés, catálogos `es`/`en` | Aceptada | La GUI usa gettext con msgids en inglés; `es.po` traduce y `en.po` es identidad. El CLI Rust no se traduce. |
+| 14 | i18n de la GUI: msgids en inglés, catálogos `es`/`en` | Aceptada, enmendada | Diccionario en `apps/desktop/src/i18n.ts`; `po/` se deriva; sin `gui/`. El CLI Rust no se traduce. |
 | 15 | GUI Tauri enlaza el núcleo como `rlib` | Aceptada (go condicionado) | `ilutex-gui` enlaza `ilutex::api` en proceso; A4/A8 en AERO siguen pendientes para D8/D9. |
 | 16 | Perfil VID/PID/firma validado en el detector | Aceptada | `DeviceProfile` + `parse_hex` rechazan firma vacía/no-hex/no-ASCII; no cambia IDs de informe ni ioctl (ADR 8). |
+| 17 | Mesa consume VisualManual 2.x vendorizado | Aceptada | Hojas `tokens`/`components` 2.0.0 en `apps/desktop/src/vendor/visualmanual/`; chip al 100 % enmienda ADR 5. |
+| 18 | Tokens locales `--il-*` sobre VisualManual | Aceptada | Extensiones en `il-*.css`; único literal permitido: `--il-stage-bg`. |
 
 ## 1. Nombre: `keybackcon` / "Keyboard Backlight Controls"
 **Estado: histórico.** Desde 3.0.0 el producto se llama `ilutex` (binario
@@ -65,6 +67,11 @@ se persiste junto al color. Motivo: `brightness` sobrevive a reinicios y a
 Una columna, hero con vista previa fiel (`scale(base,pct)`, breathe 4 s,
 rainbow), sin numeración decorativa. Motivo: el trabajo es "fijar luz en
 <2 s"; la vista previa elimina el prueba-error contra el hardware.
+
+**Enmienda (ADR 17).** Cuando la simulación oscura del escenario y la
+legibilidad del color chocan, gana el **chip de color base al 100 %**
+junto a la vista previa. La escala lineal del LED se documenta; no se
+finge una curva calibrada sin evidencia en hardware.
 
 ## 6. Transporte HID abstracto y parada limpia
 `lamp.rs` separa el rasgo `HidTransport` de `HidRaw` (único FFI ioctl) para
@@ -202,26 +209,19 @@ en el runtime del usuario, así que un `set` concurrente o la sesión de
 otro usuario quedaban fuera del mismo contrato.
 
 ## 14. i18n de la GUI: msgids en inglés, catálogos `es`/`en`
-La mesa de luz usa gettext con **msgids en inglés** (idioma fuente) y dos
-catálogos completos: `po/es.po` traduce al español y `po/en.po` es la
-identidad. `gui/i18n.py` resuelve el idioma con `SUPPORTED_LOCALES =
-{es, en}` y cae a español si el locale del sistema no está soportado. Los
-nombres de color de `gui/colors.py` se marcan con `N_` (extraíble, sin
-traducir) y se traducen en el punto de uso, porque los consumidores ya
-llamaban a `_(nombre)`.
+**Estado: aceptada, enmendada** (retirada la GUI Python).
 
-El **CLI Rust no se traduce**: sus mensajes siguen en español por
-decisión de identidad del proyecto, igual que el binario no depende de
-ninguna biblioteca de i18n (ADR 2). Los `.mo` se compilan con `make i18n`
-(o `msgfmt` en `install.sh` y los empaquetadores) y **no se versionan**.
-`make check-i18n` y `scripts/check-i18n.py` comparan `.pot` y `.po`
-(msgids, cadenas vacías, duplicados y `fuzzy`).
+La mesa Tauri no carga gettext en runtime. La fuente de cadenas es el
+diccionario `MESSAGES` de [`apps/desktop/src/i18n.ts`](../../../apps/desktop/src/i18n.ts):
+el valor inglés es el msgid y cada locale aporta el msgstr. `resolveLocale()`
+cae a español si el idioma del sistema no está en `{es, en}`.
+`scripts/check-i18n.py` y `make i18n` / `make check-i18n` regeneran y
+verifican `po/ilutex.pot`, `po/es.po` y `po/en.po` desde ese diccionario.
+Los `.mo` se compilan en el empaquetado y **no se versionan**.
 
-Motivo: las cadenas fuente en español con traducción identidad ataban el
-proyecto a un solo idioma y dejaban el `.pot` fuera de sincronía con el
-código (los msgids apuntaban a `control_panel.py`, hoy un shim de
-`window.py`). Fuente en inglés y catálogos reales es el formato estándar
-de gettext y no obliga a renombrar msgids al añadir idiomas.
+El **CLI Rust no se traduce**: mensajes en español e identidad de cero
+dependencias (ADR 2). No se reintroduce `gui/i18n.py` ni un runtime gettext
+en la mesa.
 
 ## 15. GUI Tauri enlaza el núcleo como `rlib`
 **Estado: aceptada** (2026-12-01, go condicionado Fase 1; ver
@@ -254,3 +254,33 @@ espurias. Los overrides de entorno (`ILUTEX_VID` / `ILUTEX_PID` /
 **Alcance acotado:** no cambia IDs de informe (`1`/`5`/`6`), longitudes,
 offsets ni la codificación ioctl de `protocol.rs` (ADR 8). Solo endurece
 la selección del hidraw admitido.
+
+## 17. Mesa consume VisualManual 2.x vendorizado
+**Estado: aceptada.**
+
+La mesa Tauri consume VisualManual **2.0.0** vendorizado en
+`apps/desktop/src/vendor/visualmanual/` (`tokens.css`, `components.css`,
+fuentes Geist, `VERSION` y hashes). No se carga desde CDN en runtime.
+Orden de hojas: `tokens` → `components` → `il-tokens` → `il-components`.
+Tema: `theme-boot.js` externo (CSP sin script/estilo en línea) y clave
+`visualmanual-theme` en `localStorage`.
+
+**Enmienda al ADR 5:** el chip de color base al 100 % es la señal de
+legibilidad; la vista previa puede seguir usando `scale(base, pct)`.
+
+Motivo: una sola fuente tipográfica y de componentes en la flota, auditable
+con `make check-ui`, sin ampliar el candado Cargo del núcleo (ADR 2).
+
+## 18. Tokens locales `--il-*` sobre VisualManual
+**Estado: aceptada.**
+
+Las extensiones de producto viven en `il-tokens.css` / `il-components.css`
+como variables `--il-*` (escenario, resplandor, marcas de paleta). El
+único literal de color permitido en esas hojas es `--il-stage-bg` (marco
+casi negro del estudio). Todo lo demás reutiliza `--ds-*` o `--il-*`
+derivados. `make check-ui` rechaza hex/rgb/oklch/px/`font-family` fuera
+de la lista blanca.
+
+Motivo: no bifurcar VisualManual ni introducir un segundo sistema de
+diseño; las piezas `il-stage` / `il-swatches` son locales hasta que el
+repo VisualManual las absorba (P1, otro repositorio).

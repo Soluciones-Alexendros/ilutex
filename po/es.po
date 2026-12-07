@@ -5,8 +5,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: ilutex 4.0.0\n"
 "Report-Msgid-Bugs-To: https://github.com/Soluciones-Alexendros/ilutex/issues\n"
-"POT-Creation-Date: 2026-12-06 02:40+0100\n"
-"PO-Revision-Date: 2026-12-06 02:40+0100\n"
+"POT-Creation-Date: 2026-12-07 01:37+0100\n"
+"PO-Revision-Date: 2026-12-07 01:37+0100\n"
 "Last-Translator: Alexendros <operaciones@alexendros.dev>\n"
 "Language-Team: Spanish\n"
 "Language: es\n"
@@ -19,9 +19,13 @@ msgstr ""
 msgid "Launch tray at login"
 msgstr "Abrir bandeja al iniciar sesión"
 
-#: apps/desktop/src/i18n.ts (Backend)
-msgid "Backend"
-msgstr "Backend"
+#: apps/desktop/src/i18n.ts (AutostartDisabled)
+msgid "Tray at login unavailable without systemd."
+msgstr "Bandeja al inicio no disponible sin systemd."
+
+#: apps/desktop/src/i18n.ts (AutostartHelp)
+msgid "Requires a user systemd unit when available."
+msgstr "Requiere unidad systemd de usuario cuando está disponible."
 
 #: apps/desktop/src/i18n.ts (Breathe)
 msgid "Breathe"
@@ -35,57 +39,269 @@ msgstr "Brillo"
 msgid "Close"
 msgstr "Cerrar"
 
+#: apps/desktop/src/i18n.ts (CopyReport)
+msgid "Copy report"
+msgstr "Copiar informe"
+
+#: apps/desktop/src/i18n.ts (DeviceConnected)
+msgid "AERO X16"
+msgstr "AERO X16"
+
+#: apps/desktop/src/i18n.ts (DeviceUnknown)
+msgid "Keyboard"
+msgstr "Teclado"
+
+#: apps/desktop/src/i18n.ts (Diag_group)
+msgid "ilutex group"
+msgstr "Grupo ilutex"
+
+#: apps/desktop/src/i18n.ts (Diag_hidraw)
+msgid "hidraw openable"
+msgstr "hidraw usable"
+
+#: apps/desktop/src/i18n.ts (Diag_keyboard)
+msgid "Keyboard detected"
+msgstr "Teclado detectado"
+
+#: apps/desktop/src/i18n.ts (Diag_lockdir)
+msgid "Lock directory mode"
+msgstr "Modo del directorio de candado"
+
+#: apps/desktop/src/i18n.ts (Diag_systemd)
+msgid "User units"
+msgstr "Unidades de usuario"
+
+#: apps/desktop/src/i18n.ts (Diagnosis)
+msgid "Diagnosis"
+msgstr "Diagnóstico"
+
 #: apps/desktop/src/i18n.ts (Effects)
 msgid "Stage effects"
 msgstr "Efectos en la vista previa"
 
+#: apps/desktop/src/i18n.ts (EffectsHelp)
+msgid "Animate the on-screen preview only."
+msgstr "Solo anima la vista previa en pantalla."
+
+#: apps/desktop/src/i18n.ts (Err_acceso_directorio_modo_Action)
+msgid "sudo systemd-tmpfiles --create"
+msgstr "sudo systemd-tmpfiles --create"
+
+#: apps/desktop/src/i18n.ts (Err_acceso_directorio_modo_Cause)
+msgid "/run/ilutex must be 0750 root:ilutex."
+msgstr "/run/ilutex debe ser 0750 root:ilutex."
+
+#: apps/desktop/src/i18n.ts (Err_acceso_directorio_modo_Title)
+msgid "Control directory has unexpected permissions"
+msgstr "El directorio de control no tiene los permisos esperados"
+
+#: apps/desktop/src/i18n.ts (Err_acceso_grupo_ausente_Action)
+msgid "sudo usermod -aG ilutex \"$USER\" and sign in again"
+msgstr "sudo usermod -aG ilutex \"$USER\" y vuelve a iniciar sesión"
+
+#: apps/desktop/src/i18n.ts (Err_acceso_grupo_ausente_Cause)
+msgid "Installing the package does not grant write access."
+msgstr "Instalar el paquete no concede permiso de escritura."
+
+#: apps/desktop/src/i18n.ts (Err_acceso_grupo_ausente_Title)
+msgid "User not in the ilutex group"
+msgstr "Tu usuario no está en el grupo ilutex"
+
+#: apps/desktop/src/i18n.ts (Err_acceso_hidraw_denegado_Action)
+msgid "sudo udevadm trigger, then sign in again"
+msgstr "sudo udevadm trigger y vuelve a iniciar sesión"
+
+#: apps/desktop/src/i18n.ts (Err_acceso_hidraw_denegado_Cause)
+msgid "The session cannot open the hidraw node."
+msgstr "La sesión no puede abrir el nodo hidraw."
+
+#: apps/desktop/src/i18n.ts (Err_acceso_hidraw_denegado_Title)
+msgid "No permission for the keyboard"
+msgstr "Sin permiso para el teclado"
+
+#: apps/desktop/src/i18n.ts (Err_animacion_activa_Action)
+msgid "Press Stop, then retry"
+msgstr "Pulsa Detener y reintenta"
+
+#: apps/desktop/src/i18n.ts (Err_animacion_activa_Cause)
+msgid "Only one writer may animate at a time."
+msgstr "Solo un escritor puede animar a la vez."
+
+#: apps/desktop/src/i18n.ts (Err_animacion_activa_Title)
+msgid "An animation is running"
+msgstr "Hay una animación en curso"
+
+#: apps/desktop/src/i18n.ts (Err_backend_ocupado_Action)
+msgid "Retry; UI reverts to the last confirmed value"
+msgstr "Reintenta; se vuelve al último valor confirmado"
+
+#: apps/desktop/src/i18n.ts (Err_backend_ocupado_Cause)
+msgid "The write did not finish in time."
+msgstr "La escritura no terminó a tiempo."
+
+#: apps/desktop/src/i18n.ts (Err_backend_ocupado_Title)
+msgid "Keyboard is slow to respond"
+msgstr "El teclado tarda en responder"
+
+#: apps/desktop/src/i18n.ts (Err_backend_simulado_Action)
+msgid "Unset ILUTEX_BACKEND=mock for hardware"
+msgstr "Quita ILUTEX_BACKEND=mock para hardware"
+
+#: apps/desktop/src/i18n.ts (Err_backend_simulado_Cause)
+msgid "No real keyboard is written."
+msgstr "No se escribe en ningún teclado real."
+
+#: apps/desktop/src/i18n.ts (Err_backend_simulado_Title)
+msgid "Simulation mode"
+msgstr "Estás en modo simulación"
+
+#: apps/desktop/src/i18n.ts (Err_desconocido_Action)
+msgid "See the technical detail and retry"
+msgstr "Mira el detalle técnico y reintenta"
+
+#: apps/desktop/src/i18n.ts (Err_desconocido_Cause)
+msgid "An unclassified backend error occurred."
+msgstr "Error del backend sin clasificar."
+
+#: apps/desktop/src/i18n.ts (Err_desconocido_Title)
+msgid "Something went wrong"
+msgstr "Algo falló"
+
+#: apps/desktop/src/i18n.ts (Err_dispositivo_desconectado_Action)
+msgid "Reconnect the keyboard"
+msgstr "Reconecta el teclado"
+
+#: apps/desktop/src/i18n.ts (Err_dispositivo_desconectado_Cause)
+msgid "The HID device disappeared."
+msgstr "El dispositivo HID desapareció."
+
+#: apps/desktop/src/i18n.ts (Err_dispositivo_desconectado_Title)
+msgid "Keyboard disconnected"
+msgstr "El teclado se desconectó"
+
+#: apps/desktop/src/i18n.ts (Err_escritor_ocupado_Action)
+msgid "Wait a few seconds or run ilutex stop"
+msgstr "Espera unos segundos o ejecuta ilutex stop"
+
+#: apps/desktop/src/i18n.ts (Err_escritor_ocupado_Cause)
+msgid "The writer lock is held."
+msgstr "El candado del escritor está tomado."
+
+#: apps/desktop/src/i18n.ts (Err_escritor_ocupado_Title)
+msgid "Another process is writing"
+msgstr "Otro proceso está escribiendo en el teclado"
+
+#: apps/desktop/src/i18n.ts (Err_estado_esquema_futuro_Action)
+msgid "Update iLutex"
+msgstr "Actualiza iLutex"
+
+#: apps/desktop/src/i18n.ts (Err_estado_esquema_futuro_Cause)
+msgid "This build will not rewrite a future schema."
+msgstr "Esta versión no reescribe un esquema futuro."
+
+#: apps/desktop/src/i18n.ts (Err_estado_esquema_futuro_Title)
+msgid "Preferences are from a newer version"
+msgstr "Tus preferencias son de una versión más nueva"
+
+#: apps/desktop/src/i18n.ts (Err_estado_ilegible_Action)
+msgid "The keyboard remains controllable; reset preferences if needed"
+msgstr "El teclado sigue controlable; restablece preferencias si hace falta"
+
+#: apps/desktop/src/i18n.ts (Err_estado_ilegible_Cause)
+msgid "The state file is damaged or unreadable."
+msgstr "El fichero de estado está dañado o ilegible."
+
+#: apps/desktop/src/i18n.ts (Err_estado_ilegible_Title)
+msgid "Cannot read saved preferences"
+msgstr "No puedo leer tus preferencias guardadas"
+
+#: apps/desktop/src/i18n.ts (Err_sistema_sin_systemd_Action)
+msgid "Tray at login stays disabled here"
+msgstr "El ajuste de bandeja queda deshabilitado aquí"
+
+#: apps/desktop/src/i18n.ts (Err_sistema_sin_systemd_Cause)
+msgid "Tray autostart needs a user unit or XDG fallback."
+msgstr "La bandeja al inicio necesita unidad o respaldo XDG."
+
+#: apps/desktop/src/i18n.ts (Err_sistema_sin_systemd_Title)
+msgid "This host has no systemd user session"
+msgstr "Este equipo no usa systemd de usuario"
+
+#: apps/desktop/src/i18n.ts (Err_teclado_no_encontrado_Action)
+msgid "Check the USB cable and run ilutex info"
+msgstr "Comprueba el USB y ejecuta ilutex info"
+
+#: apps/desktop/src/i18n.ts (Err_teclado_no_encontrado_Cause)
+msgid "No LampArray device matched the profile."
+msgstr "Ningún dispositivo LampArray coincide con el perfil."
+
+#: apps/desktop/src/i18n.ts (Err_teclado_no_encontrado_Title)
+msgid "Keyboard not found"
+msgstr "No encuentro el teclado"
+
+#: apps/desktop/src/i18n.ts (ErrorDetail)
+msgid "Technical detail"
+msgstr "Detalle técnico"
+
 #: apps/desktop/src/i18n.ts (Fix)
-msgid "Fix"
+msgid "Set light"
 msgstr "Fijar"
 
-#: apps/desktop/src/i18n.ts (Mode)
-msgid "Mode"
-msgstr "Modo"
-
 #: apps/desktop/src/i18n.ts (Off)
-msgid "Off"
+msgid "Turn off"
 msgstr "Apagar"
 
-#: apps/desktop/src/i18n.ts (PermHelp)
-msgid "Permission help"
-msgstr "Ayuda de permisos"
+#: apps/desktop/src/i18n.ts (PendingUsesSaved)
+msgid "Animation uses the saved color while a change is pending."
+msgstr "La animación usa el color guardado mientras hay un pendiente."
 
-#: apps/desktop/src/i18n.ts (Power)
-msgid "Power"
-msgstr "Encendido"
-
-#: apps/desktop/src/i18n.ts (Preferences)
-msgid "Preferences"
-msgstr "Preferencias"
+#: apps/desktop/src/i18n.ts (PrefNote)
+msgid "Color and brightness are a preference, not a measurement."
+msgstr "El color y el brillo son preferencia, no una medición."
 
 #: apps/desktop/src/i18n.ts (Presets)
 msgid "Presets"
 msgstr "Predefinidos"
 
 #: apps/desktop/src/i18n.ts (QuitConfirm)
-msgid "There is a pending brightness change. Quit anyway?"
-msgstr "Hay un cambio de brillo pendiente. ¿Salir de todos modos?"
+msgid "There is a pending change. Quit anyway?"
+msgstr "Hay un cambio pendiente. ¿Salir de todos modos?"
 
 #: apps/desktop/src/i18n.ts (Rainbow)
 msgid "Rainbow"
 msgstr "Arcoíris"
 
-#: apps/desktop/src/i18n.ts (Restore)
-msgid "Restore"
-msgstr "Restaurar"
+#: apps/desktop/src/i18n.ts (Reapply)
+msgid "Reapply"
+msgstr "Reaplicar"
+
+#: apps/desktop/src/i18n.ts (ReducedMotionPreview)
+msgid "Static preview (reduced motion)"
+msgstr "Vista previa fija (menos movimiento)"
+
+#: apps/desktop/src/i18n.ts (RestoreHelp)
+msgid "Writes restore_policy in saved state."
+msgstr "Escribe restore_policy en el estado guardado."
 
 #: apps/desktop/src/i18n.ts (RestoreOnLogin)
-msgid "Restore color on login"
-msgstr "Restaurar color al iniciar sesión"
+msgid "Reapply color at login"
+msgstr "Al iniciar sesión: reaplicar color"
+
+#: apps/desktop/src/i18n.ts (RunDiagnosis)
+msgid "Run checks"
+msgstr "Ejecutar comprobaciones"
+
+#: apps/desktop/src/i18n.ts (Saving)
+msgid "Saving…"
+msgstr "Guardando…"
+
+#: apps/desktop/src/i18n.ts (Settings)
+msgid "Settings"
+msgstr "Ajustes"
 
 #: apps/desktop/src/i18n.ts (ShortcutBright)
-msgid "+ / −"
-msgstr "+ / −"
+msgid "+ / − · Ctrl+↑/↓"
+msgstr "+ / − · Ctrl+↑/↓"
 
 #: apps/desktop/src/i18n.ts (ShortcutBrightAction)
 msgid "Raise or lower brightness"
@@ -96,36 +312,36 @@ msgid "Enter / Space"
 msgstr "Enter / Espacio"
 
 #: apps/desktop/src/i18n.ts (ShortcutFixAction)
-msgid "Fix continuous light with the current color"
+msgid "Set continuous light with the current color"
 msgstr "Fijar luz continua con el color actual"
 
 #: apps/desktop/src/i18n.ts (ShortcutHelp)
-msgid "? / Shift+/"
-msgstr "? / Shift+/"
+msgid "? / F1"
+msgstr "? / F1"
 
 #: apps/desktop/src/i18n.ts (ShortcutHelpAction)
 msgid "Show this shortcuts table"
 msgstr "Tabla de atajos en pantalla"
 
 #: apps/desktop/src/i18n.ts (ShortcutNav)
-msgid "Arrow keys"
-msgstr "Flechas"
+msgid "Arrows · Home · End"
+msgstr "Flechas · Inicio · Fin"
 
 #: apps/desktop/src/i18n.ts (ShortcutNavAction)
 msgid "Move across presets"
 msgstr "Recorrer los predefinidos"
 
 #: apps/desktop/src/i18n.ts (ShortcutPreset)
-msgid "Ctrl+1…9"
-msgstr "Ctrl+1…9"
+msgid "Ctrl+1…9, Ctrl+0"
+msgstr "Ctrl+1…9, Ctrl+0"
 
 #: apps/desktop/src/i18n.ts (ShortcutPresetAction)
 msgid "Choose preset by position"
 msgstr "Elegir predefinido por posición"
 
 #: apps/desktop/src/i18n.ts (ShortcutQuit)
-msgid "Q"
-msgstr "Q"
+msgid "Ctrl+Q"
+msgstr "Ctrl+Q"
 
 #: apps/desktop/src/i18n.ts (ShortcutQuitAction)
 msgid "Quit (asks if a change is pending)"
@@ -135,6 +351,70 @@ msgstr "Salir (pregunta si hay un cambio pendiente)"
 msgid "Keyboard shortcuts"
 msgstr "Atajos de teclado"
 
+#: apps/desktop/src/i18n.ts (SingleKeyHelp)
+msgid "When off, only Ctrl combinations work (WCAG 2.1.4)."
+msgstr "Si se desactiva, solo valen combinaciones con Ctrl (WCAG 2.1.4)."
+
+#: apps/desktop/src/i18n.ts (SingleKeyShortcuts)
+msgid "Single-key shortcuts"
+msgstr "Atajos de una tecla"
+
+#: apps/desktop/src/i18n.ts (Stage)
+msgid "Stage"
+msgstr "Estudio"
+
+#: apps/desktop/src/i18n.ts (StateApplied)
+msgid "Applied"
+msgstr "Aplicado"
+
+#: apps/desktop/src/i18n.ts (StateApplying)
+msgid "Applying…"
+msgstr "Aplicando…"
+
+#: apps/desktop/src/i18n.ts (StateBreathing)
+msgid "Breathing"
+msgstr "Respirando"
+
+#: apps/desktop/src/i18n.ts (StateNoAccess)
+msgid "No access"
+msgstr "Sin acceso"
+
+#: apps/desktop/src/i18n.ts (StateNoKeyboard)
+msgid "No keyboard"
+msgstr "Sin teclado"
+
+#: apps/desktop/src/i18n.ts (StateOff)
+msgid "Turned off"
+msgstr "Apagado"
+
+#: apps/desktop/src/i18n.ts (StatePending)
+msgid "Pending"
+msgstr "Pendiente"
+
+#: apps/desktop/src/i18n.ts (StateRainbow)
+msgid "Rainbow mode"
+msgstr "Modo arcoíris"
+
+#: apps/desktop/src/i18n.ts (StateSimulation)
+msgid "Mock device"
+msgstr "Dispositivo simulado"
+
+#: apps/desktop/src/i18n.ts (Stop)
+msgid "Stop"
+msgstr "Detener"
+
 #: apps/desktop/src/i18n.ts (Theme)
 msgid "Theme"
 msgstr "Tema"
+
+#: apps/desktop/src/i18n.ts (ThemeDark)
+msgid "Dark"
+msgstr "Oscuro"
+
+#: apps/desktop/src/i18n.ts (ThemeLight)
+msgid "Light"
+msgstr "Claro"
+
+#: apps/desktop/src/i18n.ts (ThemeSystem)
+msgid "System"
+msgstr "Sistema"

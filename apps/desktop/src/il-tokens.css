@@ -1,0 +1,17 @@
+/* Extensiones locales sobre VisualManual (ADR 18). */
+:root {
+  --il-stage-bg: oklch(0.18 0 0);
+  --il-stage-edge: color-mix(in oklch, var(--ds-foreground) 28%, transparent);
+  --il-stage-glow: color-mix(in oklch, var(--ds-foreground) 12%, transparent);
+  --il-swatch-mark: var(--ds-background);
+  --il-pending-border: var(--ds-border-strong, var(--ds-border));
+  --il-chip-size: var(--ds-control-height-lg);
+  --il-swatch-size: var(--ds-control-height-lg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ds-duration-fast: 0ms;
+    --ds-duration-base: 0ms;
+  }
+}

@@ -27,3 +27,11 @@ Al distribuir binarios o paquetes que enlacen con estas bibliotecas LGPL:
 El código propio de ilutex no se reclasifica como LGPL por este enlace
 dinámico; la MIT del CLI/GUI se mantiene. Quien redistribuya un derivado
 debe seguir los términos de cada componente de la cadena.
+
+## Fuentes Geist (SIL Open Font License 1.1)
+
+La mesa vendoriza **Geist** y **Geist Mono** (woff2 variable) bajo la
+SIL Open Font License 1.1. El texto OFL completo vive en
+`apps/desktop/src/vendor/visualmanual/fonts/OFL.txt`. No se venden las
+fuentes por separado; el empaquetado `.deb` las incluye solo como recurso
+de la interfaz.

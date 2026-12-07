@@ -42,6 +42,15 @@ make validate
 
 Equivale a `lint` + `test` + `smoke`. El job `build` del CI es `cargo build --release`.
 
+### Checklist de PR de UI (mesa)
+
+- [ ] `make check-ui` verde (hashes VisualManual, literales `il-*`, i18n es/en)
+- [ ] Un solo botón principal (**Fijar**); vocabulario Fijar / Detener / Reaplicar / Apagar
+- [ ] Errores por código estable (no scrapeo de strings) con título, causa y acción
+- [ ] Atajos alineados en README + `docs/product/contrato.md` + pruebas
+- [ ] `pnpm exec tsc --noEmit` y `pnpm run test:ui` en `apps/desktop`
+- [ ] No marcar AERO / Orca / `tauri-driver` como hechos sin evidencia de esa sesión
+
 ## Reglas
 
 - Tocar `src/protocol.rs`, ioctl o informes HID → ADR en [`docs/architecture/decisions/DECISIONS.md`](docs/architecture/decisions/DECISIONS.md).
