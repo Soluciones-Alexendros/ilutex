@@ -59,8 +59,8 @@ make validate
 ```
 
 **UI (mesa):** tokens VisualManual/`--il-*` (ADR 17–18), un solo botón principal
-(Fijar), literales y catálogos vía `make check-ui`; no scrapear textos de error
-en el frontend (códigos estables desde Rust).
+(v1 «Fijar»; v2 «Aplicar al teclado»), literales y catálogos vía `make check-ui`;
+no scrapear textos de error en el frontend (códigos estables desde Rust).
 
 CI principal (`.github/workflows/ci.yml`): `quality`, `test`, `test-arm64`, `msrv`, `build`, `smoke`, `desktop` y `ci-gate`. El clippy de `quality` excluye `ilutex-desktop` (WebKit); ese crate se comprueba en `desktop`. Release queda en `release.yml`.
 

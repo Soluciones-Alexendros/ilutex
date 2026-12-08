@@ -4,13 +4,16 @@ export type Effect = "solid" | "breathe" | "rainbow";
 export type DeviceState = "unknown" | "connected" | "missing" | "no-permission";
 export type LinkState = "idle" | "applying" | "busy-waiting";
 
-export type UiErrorCode =
-  | "NO_DEVICE"
-  | "PERMISSION_DENIED"
-  | "WRITER_BUSY"
-  | "IO_ERROR"
-  | "INVALID_INPUT"
-  | "UNKNOWN";
+const UI_ERROR_CODES = [
+  "NO_DEVICE",
+  "PERMISSION_DENIED",
+  "WRITER_BUSY",
+  "IO_ERROR",
+  "INVALID_INPUT",
+  "UNKNOWN",
+] as const;
+
+export type UiErrorCode = (typeof UI_ERROR_CODES)[number];
 
 export type Settings = {
   color: string;
@@ -71,6 +74,11 @@ const BACKEND_CODE: Record<string, UiErrorCode> = {
   desconocido: "UNKNOWN",
 };
 
+/** Vocabulario de modos reportado por Rust; animar = arcoíris o respirar. */
+const RAINBOW_MODES = new Set(["rainbow"]);
+const BREATHE_MODES = new Set(["breathe", "breathing", "animacion"]);
+const ANIMATED_EFFECTS = new Set<Effect>(["breathe", "rainbow"]);
+
 /** Código de catálogo i18n (errors.ts) para un UiErrorCode. */
 const CATALOG_CODE: Record<UiErrorCode, string> = {
   NO_DEVICE: "teclado.no_encontrado",
@@ -95,21 +103,22 @@ export function dirty(state: UiState): boolean {
 
 /** Falla si falta un código en RETRYABLE (prueba de exhaustividad). */
 export function assertErrorTableComplete(): void {
-  const codes = Object.keys(RETRYABLE) as UiErrorCode[];
-  if (codes.length !== 6) {
-    throw new Error(`RETRYABLE incompleta: ${codes.length}`);
-  }
-  for (const c of codes) {
-    if (typeof RETRYABLE[c] !== "boolean") {
-      throw new Error(`falta RETRYABLE[${c}]`);
+  for (const code of UI_ERROR_CODES) {
+    if (typeof RETRYABLE[code] !== "boolean") {
+      throw new Error(`falta RETRYABLE[${code}]`);
     }
   }
 }
 
 export function mapBackendCode(code: string): UiError {
-  const mapped = code ? BACKEND_CODE[code] : "UNKNOWN";
-  const uiCode = mapped ?? "IO_ERROR";
+  const uiCode = mapToUiCode(code);
   return { code: uiCode, retryable: RETRYABLE[uiCode] };
+}
+
+/** Código vacío → UNKNOWN; código no tabulado → IO_ERROR (reintentable). */
+function mapToUiCode(code: string): UiErrorCode {
+  if (!code) return "UNKNOWN";
+  return BACKEND_CODE[code] ?? "IO_ERROR";
 }
 
 export function catalogCodeFor(error: UiError): string {
@@ -123,22 +132,33 @@ export function normalizeHex(raw: string): string {
 export function modeToEffect(mode: string, power: string): Effect {
   if (power === "off") return "solid";
   const m = mode.toLowerCase();
-  if (m === "rainbow") return "rainbow";
-  if (m === "breathe" || m === "breathing" || m === "animacion") return "breathe";
+  if (RAINBOW_MODES.has(m)) return "rainbow";
+  if (BREATHE_MODES.has(m)) return "breathe";
   return "solid";
 }
 
 export function isAnimationMode(mode: string | undefined): boolean {
   if (!mode) return false;
   const m = mode.toLowerCase();
-  return m === "breathe" || m === "rainbow" || m === "animacion";
+  return RAINBOW_MODES.has(m) || BREATHE_MODES.has(m);
+}
+
+export function isAnimatedEffect(effect: Effect): boolean {
+  return ANIMATED_EFFECTS.has(effect);
+}
+
+const BRIGHTNESS_MAX = 100;
+
+/** Contrato de brillo: porcentaje entero en [0, 100]. */
+export function clampBrightness(value: number): number {
+  return Math.max(0, Math.min(BRIGHTNESS_MAX, value));
 }
 
 export function initialState(): UiState {
   return {
     device: "unknown",
     link: "idle",
-    draft: { color: "ff7800", brightness: 100, effect: "solid" },
+    draft: { color: "ff7800", brightness: BRIGHTNESS_MAX, effect: "solid" },
     applied: null,
     lastAppliedAt: null,
     error: null,
@@ -222,7 +242,7 @@ export function reduce(state: UiState, event: UiEvent): UiState {
 
 /** Opacidad de la vista aproximada (contrato v2). */
 export function previewOpacity(brightness: number): number {
-  const b = Math.max(0, Math.min(100, brightness)) / 100;
+  const b = clampBrightness(brightness) / BRIGHTNESS_MAX;
   return 0.15 + 0.85 * b ** (1 / 2.2);
 }
 

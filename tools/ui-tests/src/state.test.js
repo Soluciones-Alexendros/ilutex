@@ -44,8 +44,10 @@ const {
   assertErrorTableComplete,
   mapBackendCode,
   catalogCodeFor,
+  clampBrightness,
   settingsEqual,
   normalizeHex,
+  isAnimatedEffect,
   isAnimationMode,
   previewOpacity,
   hexSyntaxOk,
@@ -119,6 +121,18 @@ test("settingsEqual y normalizeHex", () => {
 test("isAnimationMode", () => {
   assert.equal(isAnimationMode("breathe"), true);
   assert.equal(isAnimationMode("fijar"), false);
+});
+
+test("isAnimatedEffect", () => {
+  assert.equal(isAnimatedEffect("solid"), false);
+  assert.equal(isAnimatedEffect("breathe"), true);
+  assert.equal(isAnimatedEffect("rainbow"), true);
+});
+
+test("clampBrightness", () => {
+  assert.equal(clampBrightness(-5), 0);
+  assert.equal(clampBrightness(37), 37);
+  assert.equal(clampBrightness(150), 100);
 });
 
 test("previewOpacity suelo y techo", () => {
