@@ -42,8 +42,11 @@ const {
   initialState,
   dirty,
   assertErrorTableComplete,
-  ERROR_TABLE,
   mapBackendCode,
+  catalogCodeFor,
+  settingsEqual,
+  normalizeHex,
+  isAnimationMode,
   previewOpacity,
   hexSyntaxOk,
 } = require(join(out, "state.js"));
@@ -52,9 +55,8 @@ test.after(() => {
   rmSync(out, { recursive: true, force: true });
 });
 
-test("ERROR_TABLE exhaustiva", () => {
+test("RETRYABLE exhaustiva", () => {
   assertErrorTableComplete();
-  assert.equal(Object.keys(ERROR_TABLE).length, 6);
 });
 
 test("draft marca dirty hasta apply_ok", () => {
@@ -93,10 +95,30 @@ test("conflicto externo con dirty", () => {
   assert.equal(s.externalConflict, null);
 });
 
-test("mapBackendCode", () => {
+test("mapBackendCode y catalogCodeFor", () => {
   assert.equal(mapBackendCode("acceso.grupo_ausente").code, "PERMISSION_DENIED");
   assert.equal(mapBackendCode("escritor.ocupado").code, "WRITER_BUSY");
   assert.equal(mapBackendCode("teclado.no_encontrado").code, "NO_DEVICE");
+  assert.equal(
+    catalogCodeFor(mapBackendCode("escritor.ocupado")),
+    "escritor.ocupado",
+  );
+});
+
+test("settingsEqual y normalizeHex", () => {
+  assert.equal(
+    settingsEqual(
+      { color: "aa", brightness: 1, effect: "solid" },
+      { color: "aa", brightness: 1, effect: "solid" },
+    ),
+    true,
+  );
+  assert.equal(normalizeHex("#AbCdEf"), "abcdef");
+});
+
+test("isAnimationMode", () => {
+  assert.equal(isAnimationMode("breathe"), true);
+  assert.equal(isAnimationMode("fijar"), false);
 });
 
 test("previewOpacity suelo y techo", () => {
