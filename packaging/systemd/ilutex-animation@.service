@@ -8,9 +8,11 @@ ExecStopPost=/usr/bin/ilutex stop
 Restart=no
 Nice=10
 # Endurecimiento: sin PrivateDevices (HID /dev/hidraw*) ni ProtectHome (XDG_STATE_HOME).
+# Sin ProtectSystem ni ProtectClock: en un servicio de usuario systemd monta un
+# user namespace (root y el grupo ilutex se ven como 65534) y ProtectSystem deja
+# /run en solo lectura; el candado /run/ilutex (0750 root:ilutex) no sería
+# utilizable. El candado manda sobre ese endurecimiento.
 NoNewPrivileges=yes
-ProtectSystem=strict
-ProtectClock=yes
 LockPersonality=yes
 RestrictSUIDSGID=yes
 SystemCallArchitectures=native
