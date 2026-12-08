@@ -100,6 +100,7 @@ po/                   gettext (mesa; ADR 14)
 - El tag/push de una versión solo se hace con autorización explícita del operador para esa versión.
 - Ante «Continua» o cadenas en paralelo, inventariar worktrees, PRs y `main` antes de relanzar; no duplicar PRs abiertas — continuar esas ramas. En esas cadenas, `gh` no interactivo (sin `--web`) y sin esperar confirmación humana; se puede apilar o rebasear sin bloquear por merges pendientes si los diffs no chocan.
 - Las suscripciones `subscribe_github_ci` / `subscribe_github_pr` las crea el agente padre; desde un subagente fallan.
+- En rediseños de mesa/UI, inventariar el código real antes de adoptar tokens, tipografías o stack del plan/mockup; no sustituir VisualManual ni el bundler ya aceptados por propuestas provisionales del informe.
 
 ## Learned Workspace Facts
 
@@ -112,5 +113,6 @@ po/                   gettext (mesa; ADR 14)
 - Runtime `/run/ilutex` debe ser `0750 root:ilutex` (lock `0660`); modos más abiertos hacen que el CLI rechace escrituras.
 - Unidades systemd `--user` sin `ProtectSystem` ni `ProtectClock`: en systemd 262 esas opciones montan un user namespace (root y el grupo `ilutex` se ven como 65534) y `ProtectSystem=strict` deja `/run` en solo lectura; con ellas el candado queda inutilizable. No reintroducirlas.
 - Estado persistido usa `restore_policy` (p. ej. `user` / `never`); `restore_on_login` quedó migrado.
-- VisualManual vive en `apps/desktop/src/vendor/visualmanual/` (VERSION + hashes); CSP sin inline — `theme-boot.js` y CSSOM para color dinámico.
-- Mesa: color/brillo seleccionados quedan Pending hasta Fijar; las animaciones usan el color guardado. Prefs de UI (tema, efectos, atajos, recientes) en localStorage; `restore_policy` y bandeja en estado versionado.
+- VisualManual vive en `apps/desktop/src/vendor/visualmanual/` (VERSION + hashes; Geist); CSP sin inline — `theme-boot.js` y CSSOM para color dinámico; tokens `--ds-*` / `--il-*`.
+- Mesa v1/v2 coexisten vía `ILUTEX_UI` (defecto `v1`; entradas `index.html` / `v2.html`). Color/brillo quedan Pending hasta aplicar (v1 «Fijar»; v2 «Aplicar al teclado»); animaciones usan el color guardado. Efectos v2: Continuo/Respirar/Arcoíris. Prefs de UI en localStorage; `restore_policy` y bandeja en estado versionado.
+- Arnés UI en `tools/ui-tests` (`node --test`, contraste, golden de capacidades/bandeja); validación de color canónica en Rust (`parse_color`), no un parser divergente en la UI.

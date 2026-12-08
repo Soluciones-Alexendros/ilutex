@@ -16,13 +16,17 @@ import {
 } from "../prefs-local";
 import { PRESETS } from "../presets";
 import {
+  catalogCodeFor,
   dirty,
   hexSyntaxOk,
   initialState,
+  isAnimationMode,
   mapBackendCode,
   modeToEffect,
+  normalizeHex,
   previewOpacity,
   reduce,
+  settingsEqual,
   type DeviceState,
   type Effect,
   type Settings,
@@ -47,53 +51,63 @@ type PrefsDto = {
 type RgbDto = { r: number; g: number; b: number };
 type DiagnosisDto = { lines: { id: string; ok: boolean; detail: string }[] };
 
+const BUSY_RETRY_MS = [200, 400, 800] as const;
+const SYNC_INTERVAL_MS = 5000;
+const KBD_ROWS = [10, 12, 11, 8] as const;
+
+function requireEl<T extends Element = HTMLElement>(id: string): T {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`falta #${id}`);
+  return el as unknown as T;
+}
+
 const els = {
-  app: document.getElementById("app")!,
-  stage: document.getElementById("stage")!,
-  preview: document.getElementById("preview") as unknown as SVGSVGElement,
-  keys: document.getElementById("kbd-keys")!,
-  chip: document.getElementById("color-chip")!,
-  colorValue: document.getElementById("color-value")!,
-  previewBrightness: document.getElementById("preview-brightness")!,
-  statusWord: document.getElementById("status-word")!,
-  dirtyBadge: document.getElementById("dirty-badge") as HTMLElement,
-  simBadge: document.getElementById("sim-badge") as HTMLElement,
-  deviceDot: document.getElementById("device-dot")!,
-  deviceLabel: document.getElementById("device-label")!,
-  errorAlert: document.getElementById("error-alert") as HTMLElement,
-  errorTitle: document.getElementById("error-title")!,
-  errorCause: document.getElementById("error-cause")!,
-  errorAction: document.getElementById("error-action")!,
-  errorDetail: document.getElementById("error-detail")!,
-  retry: document.getElementById("btn-retry") as HTMLButtonElement,
-  copyRemedy: document.getElementById("btn-copy-remedy") as HTMLButtonElement,
-  conflict: document.getElementById("external-conflict") as HTMLElement,
-  takeExternal: document.getElementById("btn-take-external") as HTMLButtonElement,
-  keepDraft: document.getElementById("btn-keep-draft") as HTMLButtonElement,
-  brightness: document.getElementById("brightness") as HTMLInputElement,
-  grid: document.getElementById("swatch-grid")!,
-  hex: document.getElementById("hex-input") as HTMLInputElement,
-  picker: document.getElementById("color-picker") as HTMLInputElement,
-  hexError: document.getElementById("hex-error") as HTMLElement,
-  apply: document.getElementById("btn-apply") as HTMLButtonElement,
-  off: document.getElementById("btn-off") as HTMLButtonElement,
-  reapply: document.getElementById("btn-reapply") as HTMLButtonElement,
-  effectGroup: document.getElementById("effect-group")!,
-  help: document.getElementById("help-dialog") as HTMLDialogElement,
-  helpClose: document.getElementById("help-close")!,
-  helpBtn: document.getElementById("btn-help")!,
-  effects: document.getElementById("pref-effects") as HTMLInputElement,
-  restore: document.getElementById("pref-restore") as HTMLInputElement,
-  autostart: document.getElementById("pref-autostart") as HTMLInputElement,
-  singleKey: document.getElementById("pref-single-key") as HTMLInputElement,
-  theme: document.getElementById("pref-theme") as HTMLSelectElement,
-  diagnosisList: document.getElementById("diagnosis-list")!,
-  diagnosisBtn: document.getElementById("btn-diagnosis") as HTMLButtonElement,
-  copyDiagnosis: document.getElementById("btn-copy-diagnosis") as HTMLButtonElement,
-  diagnosisStatus: document.getElementById("diagnosis-status")!,
-  version: document.getElementById("app-version")!,
-  minus: document.getElementById("bright-minus-1") as HTMLButtonElement,
-  plus: document.getElementById("bright-plus-1") as HTMLButtonElement,
+  app: requireEl("app"),
+  stage: requireEl("stage"),
+  preview: requireEl<SVGSVGElement>("preview"),
+  keys: requireEl("kbd-keys"),
+  chip: requireEl("color-chip"),
+  colorValue: requireEl("color-value"),
+  previewBrightness: requireEl("preview-brightness"),
+  statusWord: requireEl("status-word"),
+  dirtyBadge: requireEl("dirty-badge"),
+  simBadge: requireEl("sim-badge"),
+  deviceDot: requireEl("device-dot"),
+  deviceLabel: requireEl("device-label"),
+  errorAlert: requireEl("error-alert"),
+  errorTitle: requireEl("error-title"),
+  errorCause: requireEl("error-cause"),
+  errorAction: requireEl("error-action"),
+  errorDetail: requireEl("error-detail"),
+  retry: requireEl<HTMLButtonElement>("btn-retry"),
+  copyRemedy: requireEl<HTMLButtonElement>("btn-copy-remedy"),
+  conflict: requireEl("external-conflict"),
+  takeExternal: requireEl<HTMLButtonElement>("btn-take-external"),
+  keepDraft: requireEl<HTMLButtonElement>("btn-keep-draft"),
+  brightness: requireEl<HTMLInputElement>("brightness"),
+  grid: requireEl("swatch-grid"),
+  hex: requireEl<HTMLInputElement>("hex-input"),
+  picker: requireEl<HTMLInputElement>("color-picker"),
+  hexError: requireEl("hex-error"),
+  apply: requireEl<HTMLButtonElement>("btn-apply"),
+  off: requireEl<HTMLButtonElement>("btn-off"),
+  reapply: requireEl<HTMLButtonElement>("btn-reapply"),
+  effectGroup: requireEl("effect-group"),
+  help: requireEl<HTMLDialogElement>("help-dialog"),
+  helpClose: requireEl("help-close"),
+  helpBtn: requireEl("btn-help"),
+  effects: requireEl<HTMLInputElement>("pref-effects"),
+  restore: requireEl<HTMLInputElement>("pref-restore"),
+  autostart: requireEl<HTMLInputElement>("pref-autostart"),
+  singleKey: requireEl<HTMLInputElement>("pref-single-key"),
+  theme: requireEl<HTMLSelectElement>("pref-theme"),
+  diagnosisList: requireEl("diagnosis-list"),
+  diagnosisBtn: requireEl<HTMLButtonElement>("btn-diagnosis"),
+  copyDiagnosis: requireEl<HTMLButtonElement>("btn-copy-diagnosis"),
+  diagnosisStatus: requireEl("diagnosis-status"),
+  version: requireEl("app-version"),
+  minus: requireEl<HTMLButtonElement>("bright-minus-1"),
+  plus: requireEl<HTMLButtonElement>("bright-plus-1"),
 };
 
 let state: UiState = initialState();
@@ -112,10 +126,9 @@ function setState(next: UiState) {
 
 function buildKeys() {
   els.keys.replaceChildren();
-  const rows = [10, 12, 11, 8];
+  const gap = 4;
   let y = 28;
-  for (const count of rows) {
-    const gap = 4;
+  for (const count of KBD_ROWS) {
     const w = (288 - gap * (count - 1)) / count;
     let x = 16;
     for (let i = 0; i < count; i++) {
@@ -138,34 +151,33 @@ async function scaledRgb(hex: string, brightness: number): Promise<string> {
     const { r, g, b } = await invoke<RgbDto>("preview_scaled", { hex, brightness });
     return `rgb(${r}, ${g}, ${b})`;
   } catch {
-    return `#${hex.replace(/^#/, "")}`;
+    return `#${normalizeHex(hex)}`;
   }
 }
 
+function effectLabel(effect: Effect): string {
+  if (effect === "breathe") return t("Breathe");
+  if (effect === "rainbow") return t("Rainbow");
+  return t("Continuous");
+}
+
 async function repaint() {
-  const hex = state.draft.color.replace(/^#/, "");
+  const hex = normalizeHex(state.draft.color);
   const rgb = await scaledRgb(hex, state.draft.brightness);
   els.stage.style.setProperty("--il-preview-color", rgb);
   els.stage.style.setProperty(
     "--il-preview-opacity",
     String(previewOpacity(state.draft.brightness)),
   );
-  els.stage.dataset.effect = state.draft.effect;
   if (reducedMotion.matches) delete els.stage.dataset.effect;
+  else els.stage.dataset.effect = state.draft.effect;
   els.chip.style.setProperty("background-color", `#${hex}`);
   els.colorValue.textContent = `#${hex}`;
   els.previewBrightness.textContent = `${state.draft.brightness} %`;
   els.brightness.setAttribute("aria-valuetext", `${state.draft.brightness} %`);
-  const effectLabel = t(
-    state.draft.effect === "breathe"
-      ? "Breathe"
-      : state.draft.effect === "rainbow"
-        ? "Rainbow"
-        : "Continuous",
-  );
   els.preview.setAttribute(
     "aria-label",
-    `${t("ScaledPreview")}: #${hex}, ${state.draft.brightness} %, ${effectLabel}`,
+    `${t("ScaledPreview")}: #${hex}, ${state.draft.brightness} %, ${effectLabel(state.draft.effect)}`,
   );
 }
 
@@ -175,16 +187,89 @@ function deviceFromStatus(s: StatusDto | null, err: string | null): DeviceState 
     if (mapped.code === "NO_DEVICE") return "missing";
     if (mapped.code === "PERMISSION_DENIED") return "no-permission";
   }
-  if (!s) return "unknown";
-  return "connected";
+  return s ? "connected" : "unknown";
 }
 
 function settingsFromStatus(s: StatusDto): Settings {
   return {
-    color: s.base_hex.replace(/^#/, "").toLowerCase(),
+    color: normalizeHex(s.base_hex),
     brightness: s.brightness,
     effect: modeToEffect(s.mode, s.power),
   };
+}
+
+function statusI18nKey(isDirty: boolean): string {
+  if (state.device === "missing") return "StateNoKeyboard";
+  if (state.device === "no-permission") return "StateNoAccess";
+  if (state.link === "applying") return "StateApplying";
+  if (state.link === "busy-waiting") return "StateBusy";
+  if (isDirty) return "StatePending";
+  if (state.draft.effect === "breathe") return "StateBreathing";
+  if (state.draft.effect === "rainbow") return "StateRainbow";
+  if (lastStatus?.power === "off") return "StateOff";
+  if (state.device === "unknown") return "StateLoading";
+  return "StateApplied";
+}
+
+function formatStatusText(key: string): string {
+  if (key === "StateApplied" && state.lastAppliedAt) {
+    const d = new Date(state.lastAppliedAt);
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    return `${t("StateAppliedAt")} ${hh}:${mm}`;
+  }
+  return t(key);
+}
+
+function deviceDotModifier(device: DeviceState): string {
+  if (device === "connected") return "";
+  if (device === "missing" || device === "no-permission") return "ds-dot--danger";
+  return "ds-dot--warning";
+}
+
+function setControlsDisabled(blocked: boolean) {
+  const controls: Array<HTMLButtonElement | HTMLInputElement> = [
+    els.apply,
+    els.off,
+    els.reapply,
+    els.brightness,
+    els.minus,
+    els.plus,
+    els.hex,
+    els.picker,
+  ];
+  for (const el of controls) el.disabled = blocked;
+  for (const s of swatches) s.disabled = blocked;
+  for (const b of effectRadios()) b.disabled = blocked;
+}
+
+function effectRadios(): HTMLButtonElement[] {
+  return [...els.effectGroup.querySelectorAll<HTMLButtonElement>("[role=radio]")];
+}
+
+function markRadioGroup(
+  buttons: HTMLButtonElement[],
+  isOn: (btn: HTMLButtonElement) => boolean,
+) {
+  for (const btn of buttons) {
+    const on = isOn(btn);
+    btn.setAttribute("aria-checked", String(on));
+    btn.tabIndex = on ? 0 : -1;
+  }
+}
+
+function showErrorAlert() {
+  if (!state.error) {
+    els.errorAlert.hidden = true;
+    return;
+  }
+  const copy = errorCopy(catalogCodeFor(state.error));
+  els.errorAlert.hidden = false;
+  els.errorTitle.textContent = copy.title;
+  els.errorCause.textContent = copy.cause;
+  els.errorAction.textContent = copy.action;
+  els.retry.hidden = !state.error.retryable;
+  els.copyRemedy.hidden = state.error.code !== "PERMISSION_DENIED";
 }
 
 function render() {
@@ -192,34 +277,11 @@ function render() {
   els.dirtyBadge.hidden = !isDirty;
   els.app.setAttribute("aria-busy", state.link === "applying" ? "true" : "false");
 
-  let statusKey = "StateApplied";
-  if (state.device === "missing") statusKey = "StateNoKeyboard";
-  else if (state.device === "no-permission") statusKey = "StateNoAccess";
-  else if (state.link === "applying") statusKey = "StateApplying";
-  else if (state.link === "busy-waiting") statusKey = "StateBusy";
-  else if (isDirty) statusKey = "StatePending";
-  else if (state.draft.effect === "breathe") statusKey = "StateBreathing";
-  else if (state.draft.effect === "rainbow") statusKey = "StateRainbow";
-  else if (lastStatus?.power === "off") statusKey = "StateOff";
-  else if (state.device === "unknown") statusKey = "StateLoading";
+  const statusKey = statusI18nKey(isDirty);
+  els.statusWord.textContent = formatStatusText(statusKey);
 
-  let statusText = t(statusKey);
-  if (statusKey === "StateApplied" && state.lastAppliedAt) {
-    const d = new Date(state.lastAppliedAt);
-    const hh = String(d.getHours()).padStart(2, "0");
-    const mm = String(d.getMinutes()).padStart(2, "0");
-    statusText = `${t("StateAppliedAt")} ${hh}:${mm}`;
-  }
-  els.statusWord.textContent = statusText;
-
-  els.deviceDot.className = "ds-dot";
-  if (state.device === "connected") {
-    /* default success */
-  } else if (state.device === "missing" || state.device === "no-permission") {
-    els.deviceDot.classList.add("ds-dot--danger");
-  } else {
-    els.deviceDot.classList.add("ds-dot--warning");
-  }
+  const mod = deviceDotModifier(state.device);
+  els.deviceDot.className = mod ? `ds-dot ${mod}` : "ds-dot";
   els.deviceLabel.textContent =
     state.device === "connected" ? t("DeviceConnected") : t("DeviceUnknown");
 
@@ -230,75 +292,21 @@ function render() {
     state.device === "missing" ||
     state.device === "no-permission" ||
     state.link === "applying";
-  [
-    els.apply,
-    els.off,
-    els.reapply,
-    els.brightness,
-    els.minus,
-    els.plus,
-    els.hex,
-    els.picker,
-  ].forEach((el) => {
-    el.disabled = blocked;
-  });
-  swatches.forEach((s) => {
-    s.disabled = blocked;
-  });
-  els.effectGroup.querySelectorAll<HTMLButtonElement>("[role=radio]").forEach((b) => {
-    b.disabled = blocked;
-  });
+  setControlsDisabled(blocked);
+  showErrorAlert();
 
-  if (state.error) {
-    const backendCode =
-      state.error.code === "PERMISSION_DENIED"
-        ? "acceso.grupo_ausente"
-        : state.error.code === "NO_DEVICE"
-          ? "teclado.no_encontrado"
-          : state.error.code === "WRITER_BUSY"
-            ? "escritor.ocupado"
-            : "desconocido";
-    const copy = errorCopy(backendCode);
-    els.errorAlert.hidden = false;
-    els.errorTitle.textContent = copy.title;
-    els.errorCause.textContent = copy.cause;
-    els.errorAction.textContent = copy.action;
-    els.retry.hidden = !state.error.retryable;
-    els.copyRemedy.hidden = state.error.code !== "PERMISSION_DENIED";
-  } else {
-    els.errorAlert.hidden = true;
-  }
-
-  const hex = state.draft.color.replace(/^#/, "");
+  const hex = normalizeHex(state.draft.color);
   els.hex.value = `#${hex}`;
   els.picker.value = `#${hex}`;
   els.brightness.value = String(state.draft.brightness);
-  markSwatches();
-  markEffect();
+  markRadioGroup(swatches, (btn) => btn.dataset.hex === hex);
+  markRadioGroup(effectRadios(), (btn) => btn.dataset.effect === state.draft.effect);
   void repaint();
-}
-
-function markSwatches() {
-  const hex = state.draft.color.replace(/^#/, "").toLowerCase();
-  swatches.forEach((btn) => {
-    const on = btn.dataset.hex === hex;
-    btn.setAttribute("aria-checked", String(on));
-    btn.tabIndex = on ? 0 : -1;
-  });
-}
-
-function markEffect() {
-  els.effectGroup.querySelectorAll<HTMLButtonElement>("[role=radio]").forEach((btn) => {
-    const on = btn.dataset.effect === state.draft.effect;
-    btn.setAttribute("aria-checked", String(on));
-    btn.tabIndex = on ? 0 : -1;
-  });
 }
 
 function selectPreset(index: number) {
   if (index < 0 || index >= PRESETS.length) return;
-  const hex = PRESETS[index].hex;
-  setState(reduce(state, { type: "draft", patch: { color: hex } }));
+  setState(reduce(state, { type: "draft", patch: { color: PRESETS[index].hex } }));
   swatches[index]?.focus();
 }
 
@@ -334,9 +342,8 @@ function wireSwatches() {
 
 async function withBusyRetry(op: () => Promise<void>) {
   lastWrite = op;
-  const delays = [200, 400, 800];
   setState(reduce(state, { type: "apply_start" }));
-  for (let i = 0; i <= delays.length; i++) {
+  for (let i = 0; i <= BUSY_RETRY_MS.length; i++) {
     try {
       writeInFlight = true;
       await op();
@@ -347,9 +354,9 @@ async function withBusyRetry(op: () => Promise<void>) {
       const parsed = parseInvokeError(e);
       const mapped = mapBackendCode(parsed.code);
       els.errorDetail.textContent = parsed.detail;
-      if (mapped.code === "WRITER_BUSY" && i < delays.length) {
+      if (mapped.code === "WRITER_BUSY" && i < BUSY_RETRY_MS.length) {
         setState(reduce(state, { type: "busy_wait" }));
-        await new Promise((r) => setTimeout(r, delays[i]));
+        await new Promise((r) => setTimeout(r, BUSY_RETRY_MS[i]));
         continue;
       }
       setState(reduce(state, { type: "apply_err", error: mapped }));
@@ -358,30 +365,42 @@ async function withBusyRetry(op: () => Promise<void>) {
   }
 }
 
-async function commitApply() {
-  if (els.apply.disabled || writeInFlight) return;
+async function writeDraftColor() {
+  await invoke("set_color", { hex: state.draft.color });
+}
+
+/** `whenUnset`: en modo continuo, escribir brillo también si aún no hay applied. */
+async function writeBrightnessIfNeeded(whenUnset: boolean) {
+  const need = state.applied
+    ? state.draft.brightness !== state.applied.brightness
+    : whenUnset;
+  if (need) await invoke("set_brightness", { pct: state.draft.brightness });
+}
+
+async function applyDraftToDevice() {
   const wantsSolid = state.draft.effect === "solid";
   const isDirty = dirty(state);
+  const animating = isAnimationMode(lastStatus?.mode);
+
+  if (wantsSolid && !isDirty && animating) {
+    await invoke("stop_animation");
+  } else if (state.draft.effect === "breathe" || state.draft.effect === "rainbow") {
+    if (isDirty) {
+      await writeDraftColor();
+      await writeBrightnessIfNeeded(false);
+    }
+    await invoke("run_animation", { mode: state.draft.effect });
+  } else {
+    await writeDraftColor();
+    await writeBrightnessIfNeeded(true);
+  }
+  pushRecentColor(state.draft.color);
+}
+
+async function commitApply() {
+  if (els.apply.disabled || writeInFlight) return;
   try {
-    await withBusyRetry(async () => {
-      if (wantsSolid && !isDirty && (lastStatus?.mode === "breathe" || lastStatus?.mode === "rainbow" || lastStatus?.mode === "animacion")) {
-        await invoke("stop_animation");
-      } else if (state.draft.effect === "breathe" || state.draft.effect === "rainbow") {
-        if (isDirty) {
-          await invoke("set_color", { hex: state.draft.color });
-          if (state.applied && state.draft.brightness !== state.applied.brightness) {
-            await invoke("set_brightness", { pct: state.draft.brightness });
-          }
-        }
-        await invoke("run_animation", { mode: state.draft.effect });
-      } else {
-        await invoke("set_color", { hex: state.draft.color });
-        if (!state.applied || state.draft.brightness !== state.applied.brightness) {
-          await invoke("set_brightness", { pct: state.draft.brightness });
-        }
-      }
-      pushRecentColor(state.draft.color);
-    });
+    await withBusyRetry(applyDraftToDevice);
     await refreshStatus(true);
   } catch {
     /* render already updated */
@@ -394,30 +413,17 @@ async function refreshStatus(fromApply = false) {
     lastStatus = s;
     const applied = settingsFromStatus(s);
     if (fromApply) {
-      setState(
-        reduce(state, {
-          type: "apply_ok",
-          applied,
-          at: Date.now(),
-        }),
-      );
+      setState(reduce(state, { type: "apply_ok", applied, at: Date.now() }));
       return;
     }
-    const device = deviceFromStatus(s, null);
-    if (state.applied && dirty(state)) {
-      const changed =
-        applied.color !== state.applied.color ||
-        applied.brightness !== state.applied.brightness ||
-        applied.effect !== state.applied.effect;
-      if (changed) {
-        setState(reduce(state, { type: "external", applied }));
-        return;
-      }
+    if (state.applied && dirty(state) && !settingsEqual(applied, state.applied)) {
+      setState(reduce(state, { type: "external", applied }));
+      return;
     }
     setState(
       reduce(state, {
         type: "status",
-        device,
+        device: deviceFromStatus(s, null),
         applied,
         at: state.lastAppliedAt ?? undefined,
       }),
@@ -449,24 +455,24 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 function wireEffects() {
-  const radios = [...els.effectGroup.querySelectorAll<HTMLButtonElement>("[role=radio]")];
+  const radios = effectRadios();
   radios.forEach((btn, i) => {
     btn.addEventListener("click", () => {
       const effect = btn.dataset.effect as Effect;
       setState(reduce(state, { type: "draft", patch: { effect } }));
-      if (effect === "breathe" || effect === "rainbow") {
-        void commitApply();
-      }
+      if (effect === "breathe" || effect === "rainbow") void commitApply();
     });
     btn.addEventListener("keydown", (ev) => {
       if (ev.key === "ArrowRight" || ev.key === "ArrowDown") {
         ev.preventDefault();
-        radios[(i + 1) % radios.length]?.focus();
-        radios[(i + 1) % radios.length]?.click();
+        const next = radios[(i + 1) % radios.length];
+        next?.focus();
+        next?.click();
       } else if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") {
         ev.preventDefault();
-        radios[(i - 1 + radios.length) % radios.length]?.focus();
-        radios[(i - 1 + radios.length) % radios.length]?.click();
+        const prev = radios[(i - 1 + radios.length) % radios.length];
+        prev?.focus();
+        prev?.click();
       }
     });
   });
@@ -481,9 +487,7 @@ function wireColor() {
     }
     els.hexError.hidden = true;
     try {
-      const parsed = await invoke<{ r: number; g: number; b: number }>("parse_color", {
-        input: raw,
-      });
+      const parsed = await invoke<RgbDto>("parse_color", { input: raw });
       const hex = [parsed.r, parsed.g, parsed.b]
         .map((n) => n.toString(16).padStart(2, "0"))
         .join("");
@@ -493,27 +497,33 @@ function wireColor() {
     }
   });
   els.picker.addEventListener("input", () => {
-    const hex = els.picker.value.replace(/^#/, "").toLowerCase();
-    setState(reduce(state, { type: "draft", patch: { color: hex } }));
+    setState(
+      reduce(state, {
+        type: "draft",
+        patch: { color: normalizeHex(els.picker.value) },
+      }),
+    );
   });
+}
+
+function runWriteAction(op: () => Promise<void>) {
+  void withBusyRetry(op)
+    .then(() => refreshStatus(true))
+    .catch(() => undefined);
 }
 
 function wireActions() {
   els.apply.addEventListener("click", () => void commitApply());
-  els.off.addEventListener("click", () => {
-    void withBusyRetry(async () => {
+  els.off.addEventListener("click", () =>
+    runWriteAction(async () => {
       await invoke("power_off");
-    })
-      .then(() => refreshStatus(true))
-      .catch(() => undefined);
-  });
-  els.reapply.addEventListener("click", () => {
-    void withBusyRetry(async () => {
+    }),
+  );
+  els.reapply.addEventListener("click", () =>
+    runWriteAction(async () => {
       await invoke("restore_color");
-    })
-      .then(() => refreshStatus(true))
-      .catch(() => undefined);
-  });
+    }),
+  );
   els.minus.addEventListener("click", () => nudge(-1));
   els.plus.addEventListener("click", () => nudge(1));
   els.brightness.addEventListener("input", () => {
@@ -529,8 +539,7 @@ function wireActions() {
     else void refreshStatus();
   });
   els.copyRemedy.addEventListener("click", async () => {
-    const text = 'sudo usermod -aG ilutex "$USER"';
-    await navigator.clipboard.writeText(text);
+    await navigator.clipboard.writeText('sudo usermod -aG ilutex "$USER"');
   });
   els.takeExternal.addEventListener("click", () =>
     setState(reduce(state, { type: "take_external" })),
@@ -634,6 +643,14 @@ async function runDiagnosis() {
   }
 }
 
+function brightnessFocused(target: EventTarget | null): boolean {
+  return (
+    target instanceof Node &&
+    (els.brightness === target ||
+      (target instanceof HTMLElement && target.closest(".il-brightness") !== null))
+  );
+}
+
 function wireShortcuts() {
   window.addEventListener("keydown", (ev) => {
     if (els.help.open) {
@@ -672,10 +689,7 @@ function wireShortcuts() {
       nudge(ev.key === "ArrowUp" ? 1 : -1);
       return;
     }
-    const brightFocus =
-      ev.target instanceof Node &&
-      (els.brightness === ev.target ||
-        (ev.target instanceof HTMLElement && ev.target.closest(".il-brightness")));
+    const brightFocus = brightnessFocused(ev.target);
     if (brightFocus && (ev.key === "PageUp" || ev.key === "PageDown")) {
       ev.preventDefault();
       nudge(ev.key === "PageUp" ? 10 : -10);
@@ -694,9 +708,7 @@ function wireShortcuts() {
 }
 
 async function quitApp() {
-  if (dirty(state)) {
-    if (!window.confirm(t("QuitConfirm"))) return;
-  }
+  if (dirty(state) && !window.confirm(t("QuitConfirm"))) return;
   await getCurrentWindow().close();
 }
 
@@ -705,7 +717,7 @@ function startSync() {
     if (document.visibilityState === "visible") void refreshStatus();
   };
   window.addEventListener("focus", tick);
-  setInterval(tick, 5000);
+  setInterval(tick, SYNC_INTERVAL_MS);
 }
 
 migrateFromLegacy(loadTheme(), loadEffects());
