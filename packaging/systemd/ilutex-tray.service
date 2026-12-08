@@ -13,9 +13,11 @@ ExecStart=/usr/bin/ilutex-gui --tray
 Restart=on-failure
 RestartSec=5
 # Endurecimiento: sin PrivateDevices, ProtectHome ni MemoryDenyWriteExecute (Python/GTK).
+# Sin ProtectSystem ni ProtectClock: en un servicio de usuario systemd monta un
+# user namespace (root y el grupo ilutex se ven como 65534) y ProtectSystem deja
+# /run en solo lectura; el candado /run/ilutex (0750 root:ilutex) no sería
+# utilizable. El candado manda sobre ese endurecimiento.
 NoNewPrivileges=yes
-ProtectSystem=strict
-ProtectClock=yes
 LockPersonality=yes
 RestrictSUIDSGID=yes
 SystemCallArchitectures=native

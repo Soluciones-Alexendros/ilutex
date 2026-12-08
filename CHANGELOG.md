@@ -19,6 +19,14 @@ La fuente de verdad son los tags y `git-cliff`. Resumen:
 - Atajos: `Ctrl+0`, `Ctrl+Q`, `Ctrl+↑/↓`, `F1`; preferencias de UI en `localStorage`.
 - CLI con gramática `qué falló. por qué. qué hacer.`; bandeja con vocabulario alineado.
 
+### Empaquetado
+
+- Unidades systemd de usuario sin `ProtectSystem` ni `ProtectClock`: en systemd
+  262 esas opciones montan un user namespace (root y el grupo `ilutex` se ven
+  como 65534) y `ProtectSystem=strict` deja `/run` en solo lectura, de modo que
+  `ilutex restore --on-login` no podía abrir el candado. `ilutex.service`
+  limita ahora los reintentos (60 s / 5).
+
 
 ## [4.0.0] — (preparado, sin tag)
 
