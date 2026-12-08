@@ -110,6 +110,7 @@ po/                   gettext (mesa; ADR 14)
 - Canales de distribución a alinear en instalador y docs: AUR, Debian/`cargo-deb`, paquetes npm por plataforma y pkgs Omarchy.
 - Cadenas de PRs en paralelo usan worktrees aislados bajo `ilutex-worktrees/<slug>/` desde `origin/main`; el workspace abierto puede no ser `main`.
 - Runtime `/run/ilutex` debe ser `0750 root:ilutex` (lock `0660`); modos más abiertos hacen que el CLI rechace escrituras.
+- Unidades systemd `--user` sin `ProtectSystem` ni `ProtectClock`: en systemd 262 esas opciones montan un user namespace (root y el grupo `ilutex` se ven como 65534) y `ProtectSystem=strict` deja `/run` en solo lectura; con ellas el candado queda inutilizable. No reintroducirlas.
 - Estado persistido usa `restore_policy` (p. ej. `user` / `never`); `restore_on_login` quedó migrado.
 - VisualManual vive en `apps/desktop/src/vendor/visualmanual/` (VERSION + hashes); CSP sin inline — `theme-boot.js` y CSSOM para color dinámico.
 - Mesa: color/brillo seleccionados quedan Pending hasta Fijar; las animaciones usan el color guardado. Prefs de UI (tema, efectos, atajos, recientes) en localStorage; `restore_policy` y bandeja en estado versionado.

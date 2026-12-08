@@ -3,6 +3,9 @@ Description=iLutex — restaura el color al iniciar sesión
 # Tras la sesión gráfica; evita After=default.target + WantedBy=default.target.
 After=graphical-session.target
 PartOf=graphical-session.target
+# Tope de reintentos: sin él, un fallo persistente reinicia cada 3 s sin fin.
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=oneshot
@@ -13,9 +16,11 @@ RemainAfterExit=yes
 Restart=on-failure
 RestartSec=3
 # Endurecimiento: sin PrivateDevices (HID /dev/hidraw*) ni ProtectHome (XDG_STATE_HOME).
+# Sin ProtectSystem ni ProtectClock: en un servicio de usuario systemd monta un
+# user namespace (root y el grupo ilutex se ven como 65534) y ProtectSystem deja
+# /run en solo lectura; el candado /run/ilutex (0750 root:ilutex) no sería
+# utilizable. El candado manda sobre ese endurecimiento.
 NoNewPrivileges=yes
-ProtectSystem=strict
-ProtectClock=yes
 LockPersonality=yes
 RestrictSUIDSGID=yes
 SystemCallArchitectures=native
