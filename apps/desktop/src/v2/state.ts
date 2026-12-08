@@ -50,63 +50,74 @@ export type UiEvent =
   | { type: "keep_draft" }
   | { type: "take_external" };
 
-export function dirty(state: UiState): boolean {
-  if (!state.applied) return true;
+const RETRYABLE: Record<UiErrorCode, boolean> = {
+  NO_DEVICE: true,
+  PERMISSION_DENIED: false,
+  WRITER_BUSY: true,
+  IO_ERROR: true,
+  INVALID_INPUT: false,
+  UNKNOWN: false,
+};
+
+/** Códigos de backend → UiErrorCode (un solo mapa de decisión). */
+const BACKEND_CODE: Record<string, UiErrorCode> = {
+  "teclado.no_encontrado": "NO_DEVICE",
+  "dispositivo.desconectado": "NO_DEVICE",
+  "acceso.hidraw_denegado": "PERMISSION_DENIED",
+  "acceso.grupo_ausente": "PERMISSION_DENIED",
+  "acceso.directorio_modo": "PERMISSION_DENIED",
+  "escritor.ocupado": "WRITER_BUSY",
+  "backend.ocupado": "WRITER_BUSY",
+  desconocido: "UNKNOWN",
+};
+
+/** Código de catálogo i18n (errors.ts) para un UiErrorCode. */
+const CATALOG_CODE: Record<UiErrorCode, string> = {
+  NO_DEVICE: "teclado.no_encontrado",
+  PERMISSION_DENIED: "acceso.grupo_ausente",
+  WRITER_BUSY: "escritor.ocupado",
+  IO_ERROR: "desconocido",
+  INVALID_INPUT: "desconocido",
+  UNKNOWN: "desconocido",
+};
+
+export function settingsEqual(a: Settings, b: Settings): boolean {
   return (
-    state.draft.color !== state.applied.color ||
-    state.draft.brightness !== state.applied.brightness ||
-    state.draft.effect !== state.applied.effect
+    a.color === b.color &&
+    a.brightness === b.brightness &&
+    a.effect === b.effect
   );
 }
 
-export const ERROR_TABLE: Record<
-  UiErrorCode,
-  { retryable: boolean; i18n: string }
-> = {
-  NO_DEVICE: { retryable: true, i18n: "ErrUi_NO_DEVICE" },
-  PERMISSION_DENIED: { retryable: false, i18n: "ErrUi_PERMISSION_DENIED" },
-  WRITER_BUSY: { retryable: true, i18n: "ErrUi_WRITER_BUSY" },
-  IO_ERROR: { retryable: true, i18n: "ErrUi_IO_ERROR" },
-  INVALID_INPUT: { retryable: false, i18n: "ErrUi_INVALID_INPUT" },
-  UNKNOWN: { retryable: false, i18n: "ErrUi_UNKNOWN" },
-};
+export function dirty(state: UiState): boolean {
+  return !state.applied || !settingsEqual(state.draft, state.applied);
+}
 
-/** Falla si falta un código en la tabla (prueba de exhaustividad). */
+/** Falla si falta un código en RETRYABLE (prueba de exhaustividad). */
 export function assertErrorTableComplete(): void {
-  const codes: UiErrorCode[] = [
-    "NO_DEVICE",
-    "PERMISSION_DENIED",
-    "WRITER_BUSY",
-    "IO_ERROR",
-    "INVALID_INPUT",
-    "UNKNOWN",
-  ];
+  const codes = Object.keys(RETRYABLE) as UiErrorCode[];
+  if (codes.length !== 6) {
+    throw new Error(`RETRYABLE incompleta: ${codes.length}`);
+  }
   for (const c of codes) {
-    if (!ERROR_TABLE[c]) throw new Error(`falta ERROR_TABLE[${c}]`);
+    if (typeof RETRYABLE[c] !== "boolean") {
+      throw new Error(`falta RETRYABLE[${c}]`);
+    }
   }
 }
 
 export function mapBackendCode(code: string): UiError {
-  if (
-    code === "teclado.no_encontrado" ||
-    code === "dispositivo.desconectado"
-  ) {
-    return { code: "NO_DEVICE", retryable: true };
-  }
-  if (
-    code === "acceso.hidraw_denegado" ||
-    code === "acceso.grupo_ausente" ||
-    code === "acceso.directorio_modo"
-  ) {
-    return { code: "PERMISSION_DENIED", retryable: false };
-  }
-  if (code === "escritor.ocupado" || code === "backend.ocupado") {
-    return { code: "WRITER_BUSY", retryable: true };
-  }
-  if (code === "desconocido" || !code) {
-    return { code: "UNKNOWN", retryable: false };
-  }
-  return { code: "IO_ERROR", retryable: true };
+  const mapped = code ? BACKEND_CODE[code] : "UNKNOWN";
+  const uiCode = mapped ?? "IO_ERROR";
+  return { code: uiCode, retryable: RETRYABLE[uiCode] };
+}
+
+export function catalogCodeFor(error: UiError): string {
+  return CATALOG_CODE[error.code];
+}
+
+export function normalizeHex(raw: string): string {
+  return raw.replace(/^#/, "").toLowerCase();
 }
 
 export function modeToEffect(mode: string, power: string): Effect {
@@ -115,6 +126,12 @@ export function modeToEffect(mode: string, power: string): Effect {
   if (m === "rainbow") return "rainbow";
   if (m === "breathe" || m === "breathing" || m === "animacion") return "breathe";
   return "solid";
+}
+
+export function isAnimationMode(mode: string | undefined): boolean {
+  if (!mode) return false;
+  const m = mode.toLowerCase();
+  return m === "breathe" || m === "rainbow" || m === "animacion";
 }
 
 export function initialState(): UiState {
@@ -211,7 +228,6 @@ export function previewOpacity(brightness: number): number {
 
 /** Validación sintáctica inmediata (no sustituye a parse_color en Rust). */
 export function hexSyntaxOk(raw: string): boolean {
-  const t = raw.trim().replace(/^#/, "");
-  if (!t) return false;
-  return /^[0-9a-fA-F]{6}$/.test(t);
+  const digits = raw.trim().replace(/^#/, "");
+  return digits.length > 0 && /^[0-9a-fA-F]{6}$/.test(digits);
 }
