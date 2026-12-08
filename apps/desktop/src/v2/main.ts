@@ -17,9 +17,11 @@ import {
 import { PRESETS } from "../presets";
 import {
   catalogCodeFor,
+  clampBrightness,
   dirty,
   hexSyntaxOk,
   initialState,
+  isAnimatedEffect,
   isAnimationMode,
   mapBackendCode,
   modeToEffect,
@@ -30,6 +32,7 @@ import {
   type DeviceState,
   type Effect,
   type Settings,
+  type UiError,
   type UiState,
 } from "./state";
 
@@ -340,26 +343,38 @@ function wireSwatches() {
   });
 }
 
+/** Estado del backend → UiError, dejando el detalle técnico en el panel. */
+function showInvokeError(e: unknown): { error: UiError; backendCode: string } {
+  const parsed = parseInvokeError(e);
+  els.errorDetail.textContent = parsed.detail;
+  return { error: mapBackendCode(parsed.code), backendCode: parsed.code };
+}
+
+/** Serializa escrituras al dispositivo: `true` mientras dura la operación. */
+async function withWriteLock<T>(op: () => Promise<T>): Promise<T> {
+  writeInFlight = true;
+  try {
+    return await op();
+  } finally {
+    writeInFlight = false;
+  }
+}
+
 async function withBusyRetry(op: () => Promise<void>) {
   lastWrite = op;
   setState(reduce(state, { type: "apply_start" }));
   for (let i = 0; i <= BUSY_RETRY_MS.length; i++) {
     try {
-      writeInFlight = true;
-      await op();
-      writeInFlight = false;
+      await withWriteLock(op);
       return;
     } catch (e) {
-      writeInFlight = false;
-      const parsed = parseInvokeError(e);
-      const mapped = mapBackendCode(parsed.code);
-      els.errorDetail.textContent = parsed.detail;
-      if (mapped.code === "WRITER_BUSY" && i < BUSY_RETRY_MS.length) {
+      const { error } = showInvokeError(e);
+      if (error.code === "WRITER_BUSY" && i < BUSY_RETRY_MS.length) {
         setState(reduce(state, { type: "busy_wait" }));
         await new Promise((r) => setTimeout(r, BUSY_RETRY_MS[i]));
         continue;
       }
-      setState(reduce(state, { type: "apply_err", error: mapped }));
+      setState(reduce(state, { type: "apply_err", error }));
       throw e;
     }
   }
@@ -369,42 +384,38 @@ async function writeDraftColor() {
   await invoke("set_color", { hex: state.draft.color });
 }
 
-/** `whenUnset`: en modo continuo, escribir brillo también si aún no hay applied. */
-async function writeBrightnessIfNeeded(whenUnset: boolean) {
+/** `writeWhenNoApplied`: en modo continuo, escribe brillo aunque no haya applied. */
+async function writeBrightnessIfNeeded(writeWhenNoApplied: boolean) {
   const need = state.applied
     ? state.draft.brightness !== state.applied.brightness
-    : whenUnset;
+    : writeWhenNoApplied;
   if (need) await invoke("set_brightness", { pct: state.draft.brightness });
 }
 
 async function applyDraftToDevice() {
-  const wantsSolid = state.draft.effect === "solid";
-  const isDirty = dirty(state);
+  const changed = dirty(state);
   const animating = isAnimationMode(lastStatus?.mode);
 
-  if (wantsSolid && !isDirty && animating) {
-    await invoke("stop_animation");
-  } else if (state.draft.effect === "breathe" || state.draft.effect === "rainbow") {
-    if (isDirty) {
+  if (state.draft.effect === "solid") {
+    if (!changed && animating) {
+      await invoke("stop_animation");
+    } else {
+      await writeDraftColor();
+      await writeBrightnessIfNeeded(true);
+    }
+  } else {
+    if (changed) {
       await writeDraftColor();
       await writeBrightnessIfNeeded(false);
     }
     await invoke("run_animation", { mode: state.draft.effect });
-  } else {
-    await writeDraftColor();
-    await writeBrightnessIfNeeded(true);
   }
   pushRecentColor(state.draft.color);
 }
 
 async function commitApply() {
   if (els.apply.disabled || writeInFlight) return;
-  try {
-    await withBusyRetry(applyDraftToDevice);
-    await refreshStatus(true);
-  } catch {
-    /* render already updated */
-  }
+  await runWriteAction(applyDraftToDevice);
 }
 
 async function refreshStatus(fromApply = false) {
@@ -429,22 +440,18 @@ async function refreshStatus(fromApply = false) {
       }),
     );
   } catch (e) {
-    const parsed = parseInvokeError(e);
-    const mapped = mapBackendCode(parsed.code);
-    els.errorDetail.textContent = parsed.detail;
-    setState(
-      reduce(state, {
-        type: "status",
-        device: deviceFromStatus(null, parsed.code),
-        applied: state.applied ?? state.draft,
-      }),
-    );
-    setState(reduce(state, { type: "apply_err", error: mapped }));
+    const { error, backendCode } = showInvokeError(e);
+    const statusState = reduce(state, {
+      type: "status",
+      device: deviceFromStatus(null, backendCode),
+      applied: state.applied ?? state.draft,
+    });
+    setState(reduce(statusState, { type: "apply_err", error }));
   }
 }
 
 function nudge(delta: number) {
-  const brightness = Math.max(0, Math.min(100, state.draft.brightness + delta));
+  const brightness = clampBrightness(state.draft.brightness + delta);
   setState(reduce(state, { type: "draft", patch: { brightness } }));
 }
 
@@ -460,7 +467,7 @@ function wireEffects() {
     btn.addEventListener("click", () => {
       const effect = btn.dataset.effect as Effect;
       setState(reduce(state, { type: "draft", patch: { effect } }));
-      if (effect === "breathe" || effect === "rainbow") void commitApply();
+      if (isAnimatedEffect(effect)) void commitApply();
     });
     btn.addEventListener("keydown", (ev) => {
       if (ev.key === "ArrowRight" || ev.key === "ArrowDown") {
