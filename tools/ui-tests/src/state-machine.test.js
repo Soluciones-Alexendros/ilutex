@@ -8,14 +8,15 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "../../..");
-const src = join(repo, "apps/desktop/src/state-machine.ts");
+const desktop = join(repo, "apps/desktop");
+const src = join(desktop, "src/state-machine.ts");
 const out = mkdtempSync(join(tmpdir(), "ilutex-state-machine-"));
+const tscJs = join(desktop, "node_modules/typescript/lib/tsc.js");
 
 const tsc = spawnSync(
-  "pnpm",
+  process.execPath,
   [
-    "exec",
-    "tsc",
+    tscJs,
     src,
     "--outDir",
     out,
@@ -28,7 +29,7 @@ const tsc = spawnSync(
     "--esModuleInterop",
     "--skipLibCheck",
   ],
-  { cwd: join(repo, "apps/desktop"), encoding: "utf8" },
+  { cwd: desktop, encoding: "utf8" },
 );
 
 if (tsc.status !== 0) {

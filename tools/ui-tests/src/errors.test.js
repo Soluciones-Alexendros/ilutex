@@ -10,12 +10,12 @@ import { tmpdir } from "node:os";
 const repo = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const desktop = join(repo, "apps/desktop");
 const out = mkdtempSync(join(tmpdir(), "ilutex-errors-"));
+const tscJs = join(desktop, "node_modules/typescript/lib/tsc.js");
 
 const tsc = spawnSync(
-  "pnpm",
+  process.execPath,
   [
-    "exec",
-    "tsc",
+    tscJs,
     join(desktop, "src/errors.ts"),
     join(desktop, "src/i18n.ts"),
     "--outDir",
