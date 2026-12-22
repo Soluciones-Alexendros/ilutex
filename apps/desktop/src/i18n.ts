@@ -27,6 +27,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     ThemeLight: "Light",
     ThemeDark: "Dark",
     Diagnosis: "Diagnosis",
+    DiagnosisEmpty: "No checks yet.",
     RunDiagnosis: "Run checks",
     CopyReport: "Copy report",
     Shortcuts: "Keyboard shortcuts",
@@ -169,6 +170,7 @@ const MESSAGES: Record<Locale, Record<string, string>> = {
     ThemeLight: "Claro",
     ThemeDark: "Oscuro",
     Diagnosis: "Diagnóstico",
+    DiagnosisEmpty: "Aún no hay comprobaciones.",
     RunDiagnosis: "Ejecutar comprobaciones",
     CopyReport: "Copiar informe",
     Shortcuts: "Atajos de teclado",
@@ -330,6 +332,7 @@ export function __catalogAnchors(): void {
   void t("Diag_group");
   void t("Diag_lockdir");
   void t("Diag_systemd");
+  void t("DiagnosisEmpty");
   void t("Checking");
   void t("ReportCopied");
   void t("ReportCopyFailed");

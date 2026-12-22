@@ -39,6 +39,13 @@ body {
   font-size: var(--ds-text-sm);
 }
 
+.il-header h1 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: var(--ds-weight-semibold);
+  line-height: inherit;
+}
+
 .il-stage {
   position: relative;
   border: var(--ds-focus-width) solid var(--il-stage-edge);
@@ -85,6 +92,12 @@ body {
   flex-shrink: 0;
 }
 
+.il-status-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+}
+
 .il-status-row {
   display: flex;
   flex-wrap: wrap;
@@ -99,7 +112,6 @@ body {
 .il-pref-note {
   font-size: var(--ds-text-sm);
   color: var(--ds-muted-foreground, var(--ds-foreground));
-  opacity: 0.85;
   margin: 0;
 }
 
@@ -179,6 +191,7 @@ body {
 }
 
 .il-actions .ds-button--lg {
+  flex: 1 1 100%;
   min-height: var(--ds-control-height-lg);
 }
 
@@ -206,8 +219,17 @@ body {
 
 .il-setting__help {
   font-size: var(--ds-text-sm);
-  opacity: 0.85;
+  color: var(--ds-muted-foreground, var(--ds-foreground));
   margin: 0;
+}
+
+.ds-alert .il-error-title {
+  margin-top: 0;
+  font-weight: var(--ds-weight-semibold);
+}
+
+.ds-alert .il-error-action {
+  font-weight: var(--ds-weight-semibold);
 }
 
 .il-diagnosis-list {

@@ -281,6 +281,15 @@
   margin: 0;
 }
 
+[data-ui="v2"] .ds-alert .il-error-title {
+  margin-top: 0;
+  font-weight: var(--ds-weight-semibold);
+}
+
+[data-ui="v2"] .ds-alert .il-error-action {
+  font-weight: var(--ds-weight-semibold);
+}
+
 [data-ui="v2"] .il-custom-color .ds-input {
   min-block-size: var(--il-secondary-min);
   font: var(--ds-weight-regular) var(--ds-text-base) / var(--ds-leading-mono)

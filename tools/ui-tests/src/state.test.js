@@ -8,14 +8,17 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "../../..");
-const src = join(repo, "apps/desktop/src/v2/state.ts");
+const desktop = join(repo, "apps/desktop");
+const src = join(desktop, "src/v2/state.ts");
 const out = mkdtempSync(join(tmpdir(), "ilutex-state-"));
+// tsc del lockfile (5.9.3). `pnpm exec tsc` en paralelo puede enlazar mal el bin
+// y caer en otro compilador que rechaza el tsconfig (TS5112).
+const tscJs = join(desktop, "node_modules/typescript/lib/tsc.js");
 
 const tsc = spawnSync(
-  "pnpm",
+  process.execPath,
   [
-    "exec",
-    "tsc",
+    tscJs,
     src,
     "--outDir",
     out,
@@ -28,7 +31,7 @@ const tsc = spawnSync(
     "--esModuleInterop",
     "--skipLibCheck",
   ],
-  { cwd: join(repo, "apps/desktop"), encoding: "utf8" },
+  { cwd: desktop, encoding: "utf8" },
 );
 
 if (tsc.status !== 0) {

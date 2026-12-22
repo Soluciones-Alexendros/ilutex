@@ -32,7 +32,8 @@ ui-l0: ## Lint UI, contraste, golden de capacidades y modelo de estado
 	node tools/ui-tests/src/check-capabilities-golden.js
 	node tools/ui-tests/src/check-tray-golden.js
 	node tools/ui-tests/src/check-contrast.js
-	cd tools/ui-tests && node --test src/state.test.js
+	cd apps/desktop && pnpm install --frozen-lockfile
+	cd tools/ui-tests && node --test --test-concurrency=1 src/state.test.js src/state-machine.test.js src/errors.test.js
 
 ui-visual: ## L3 WebKitGTK (requiere Docker); ver tools/ui-tests/README.md
 	@echo "ui-visual: usar imagen por digest (tauri-driver); ver tools/ui-tests/README.md"
