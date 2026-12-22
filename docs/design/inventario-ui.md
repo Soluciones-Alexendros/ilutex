@@ -26,5 +26,7 @@ la mesa v2 está en [inventario-v1.md](./inventario-v1.md).
 
 ## Estado
 
-Abrir la ventana **no** escribe HID. Seleccionar color o brillo deja
-**Pendiente**; solo Aplicar/Fijar (y animación / apagar / reaplicar) escriben.
+Abrir la ventana **no** escribe HID. Hasta el primer status la palabra de
+estado es «Cargando…». Seleccionar color o brillo deja **Pendiente**; solo
+Aplicar/Fijar (y animación / apagar / reaplicar) escriben. El diagnóstico
+sin pasadas anuncia que aún no hay comprobaciones.

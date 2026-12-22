@@ -23,9 +23,9 @@
       </header>
 
       <div id="error-alert" class="ds-alert ds-alert--danger" role="alert" hidden>
-        <p id="error-title"></p>
+        <p id="error-title" class="il-error-title"></p>
         <p id="error-cause"></p>
-        <p id="error-action"></p>
+        <p id="error-action" class="il-error-action"></p>
         <div class="il-error-actions">
           <button type="button" id="btn-retry" class="ds-button ds-button--secondary" hidden data-i18n="Retry">
             Retry
@@ -62,7 +62,7 @@
           <div class="il-overview__heading">
             <h2 id="stage-label" data-i18n="Stage">Preview</h2>
             <div class="il-status-row">
-              <span id="status-word" class="il-status-word ds-badge" role="status" aria-live="polite"></span>
+              <span id="status-word" class="il-status-word ds-badge" role="status" aria-live="polite" data-i18n="StateLoading">Loading…</span>
               <span id="dirty-badge" class="ds-badge ds-badge--warning" hidden data-i18n="UnappliedChanges"
                 >Unapplied changes</span
               >
@@ -267,7 +267,9 @@
             </button>
           </div>
           <ul id="diagnosis-list" class="il-diagnosis-list"></ul>
-          <p id="diagnosis-status" class="il-setting__help" role="status"></p>
+          <p id="diagnosis-status" class="il-setting__help" role="status" data-i18n="DiagnosisEmpty">
+            No checks yet.
+          </p>
         </div>
       </details>
 

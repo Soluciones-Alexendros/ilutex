@@ -39,7 +39,10 @@ pub fn map_error(raw: &str) -> GuiError {
 }
 
 fn classify(lower: &str, raw: &str) -> &'static str {
-    if lower.contains("esquema") && (lower.contains("futuro") || lower.contains("newer")) {
+    // El núcleo dice «esquema no soportado» (state.rs), no «esquema futuro».
+    if lower.contains("esquema")
+        && (lower.contains("futuro") || lower.contains("newer") || lower.contains("no soportado"))
+    {
         return "estado.esquema_futuro";
     }
     if lower.contains("ilegible")
@@ -197,6 +200,53 @@ mod tests {
             map_error("no se pudo tomar writer.lock").code,
             "escritor.ocupado"
         );
+    }
+
+    #[test]
+    fn mapea_mensajes_reales_del_nucleo() {
+        assert_eq!(
+            map_error(
+                "estado con esquema no soportado en /tmp/ilutex-state; se conserva el original (schema_version=9)"
+            )
+            .code,
+            "estado.esquema_futuro"
+        );
+        assert_eq!(
+            map_error(
+                "estado corrupto en /tmp/ilutex-state; se conserva el original (contenido irreconocible)"
+            )
+            .code,
+            "estado.ilegible"
+        );
+        assert_eq!(map_error("xdg ilegible").code, "estado.ilegible");
+        assert_eq!(
+            map_error("ya hay una animación en curso").code,
+            "animacion.activa"
+        );
+        assert_eq!(
+            map_error("la animación anterior sigue viva; no se abre el dispositivo").code,
+            "animacion.activa"
+        );
+        assert_eq!(
+            map_error("timeout H10 pre-lock en set").code,
+            "backend.ocupado"
+        );
+        assert_eq!(map_error("writer.lock timeout").code, "backend.ocupado");
+        assert_eq!(
+            map_error("sin systemd de usuario").code,
+            "sistema.sin_systemd"
+        );
+        assert_eq!(
+            map_error("teclado no encontrado").code,
+            "teclado.no_encontrado"
+        );
+        assert_eq!(
+            map_error("arranque simulado falló").code,
+            "backend.simulado"
+        );
+        // El nombre del backend no es un error de simulación.
+        assert_eq!(map_error("backend mock").code, "desconocido");
+        assert_eq!(map_error("algo raro").code, "desconocido");
     }
 
     #[test]

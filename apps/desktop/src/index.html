@@ -15,14 +15,13 @@
   <body>
     <main id="app" class="il-app" role="main" aria-label="iLutex">
       <header class="il-header">
-        <strong>iLutex</strong>
+        <h1>iLutex</h1>
         <span id="device-label" data-i18n="DeviceUnknown">Keyboard</span>
       </header>
 
       <section
         id="stage"
         class="il-stage"
-        data-ui-state="applied"
         aria-labelledby="stage-label"
       >
         <span id="stage-label" class="visually-hidden" data-i18n="Stage">Stage</span>
@@ -43,25 +42,29 @@
         ></div>
       </section>
 
-      <div class="il-status-row">
-        <span
-          id="status-word"
-          class="il-status-word ds-badge"
-          role="status"
-          aria-live="polite"
-        ></span>
-        <span id="sim-badge" class="ds-badge" hidden data-i18n="StateSimulation"
-          >Simulation</span
-        >
+      <div class="il-status-block">
+        <div class="il-status-row">
+          <span
+            id="status-word"
+            class="il-status-word ds-badge"
+            role="status"
+            aria-live="polite"
+            data-i18n="StateLoading"
+            >Loading…</span
+          >
+          <span id="sim-badge" class="ds-badge" hidden data-i18n="StateSimulation"
+            >Simulation</span
+          >
+        </div>
+        <p id="pref-note" class="il-pref-note" data-i18n="PrefNote">
+          Color and brightness are a preference, not a measurement.
+        </p>
       </div>
-      <p id="pref-note" class="il-pref-note" data-i18n="PrefNote">
-        Color and brightness are a preference, not a measurement.
-      </p>
 
       <div id="error-alert" class="ds-alert ds-alert--danger" role="alert" hidden>
-        <p id="error-title"></p>
+        <p id="error-title" class="il-error-title"></p>
         <p id="error-cause"></p>
-        <p id="error-action"></p>
+        <p id="error-action" class="il-error-action"></p>
         <details class="ds-details">
           <summary data-i18n="ErrorDetail">Technical detail</summary>
           <pre id="error-detail"></pre>
@@ -125,7 +128,7 @@
         </div>
       </section>
 
-      <section class="il-actions" aria-label="Actions">
+      <section class="il-actions" data-i18n-label="Actions">
         <button
           type="button"
           id="btn-fix"
@@ -233,6 +236,14 @@
       <fieldset class="il-diagnosis">
         <legend data-i18n="Diagnosis">Diagnosis</legend>
         <ul id="diagnosis-list" class="il-diagnosis-list"></ul>
+        <p
+          id="diagnosis-status"
+          class="il-setting__help"
+          role="status"
+          data-i18n="DiagnosisEmpty"
+        >
+          No checks yet.
+        </p>
         <button
           type="button"
           id="btn-diagnosis"

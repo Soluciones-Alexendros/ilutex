@@ -67,7 +67,8 @@ const els = {
   theme: document.getElementById("pref-theme") as HTMLSelectElement,
   restoreReadback: document.getElementById("restore-readback")!,
   diagnosisList: document.getElementById("diagnosis-list")!,
-  diagnosisBtn: document.getElementById("btn-diagnosis")!,
+  diagnosisBtn: document.getElementById("btn-diagnosis") as HTMLButtonElement,
+  diagnosisStatus: document.getElementById("diagnosis-status")!,
   copyDiagnosis: document.getElementById("btn-copy-diagnosis")!,
   version: document.getElementById("app-version")!,
   device: document.getElementById("device-label")!,
@@ -567,7 +568,13 @@ function wirePrefs() {
   });
 }
 
+function setDiagnosisStatus(key: "Checking" | "DiagnosisEmpty" | "ReportCopied" | "ReportCopyFailed" | "") {
+  els.diagnosisStatus.textContent = key ? t(key) : "";
+}
+
 async function runDiagnosis() {
+  els.diagnosisBtn.disabled = true;
+  setDiagnosisStatus("Checking");
   try {
     const d = await invoke<DiagnosisDto>("run_diagnosis");
     els.diagnosisList.replaceChildren();
@@ -584,8 +591,12 @@ async function runDiagnosis() {
       lines.push(`${line.id}: ${line.ok ? "ok" : "fail"} — ${line.detail}`);
     }
     lastDiagnosisText = lines.join("\n");
+    setDiagnosisStatus(lastDiagnosisText ? "" : "DiagnosisEmpty");
   } catch (e) {
     showError(e);
+    if (!lastDiagnosisText) setDiagnosisStatus("DiagnosisEmpty");
+  } finally {
+    els.diagnosisBtn.disabled = false;
   }
 }
 
@@ -595,10 +606,15 @@ function wireDiagnosis() {
   });
   els.copyDiagnosis.addEventListener("click", async () => {
     if (!lastDiagnosisText) await runDiagnosis();
+    if (!lastDiagnosisText) {
+      setDiagnosisStatus("ReportCopyFailed");
+      return;
+    }
     try {
       await navigator.clipboard.writeText(lastDiagnosisText);
+      setDiagnosisStatus("ReportCopied");
     } catch {
-      /* ignore */
+      setDiagnosisStatus("ReportCopyFailed");
     }
   });
 }

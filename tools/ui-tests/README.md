@@ -4,7 +4,7 @@ Fuera del `.deb`. Capas:
 
 | Capa | Comando | Motor |
 | --- | --- | --- |
-| L0 | `make ui-l0` | Node (contraste, innerHTML, golden, `state.test.js`) |
+| L0 | `make ui-l0` | Node (contraste, innerHTML, golden, estado v1/v2, errores) |
 | L1 | `cargo test -p ilutex-desktop` + L0 state | Rust / Node |
 | L2 | `pnpm test:ui` en `apps/desktop` | Playwright (Chromium/WebKit) |
 | L3 | `make ui-visual` | `tauri-driver` + WebKitGTK en imagen por digest |

@@ -615,16 +615,29 @@ function wireHelp() {
   els.helpClose.addEventListener("click", () => els.help.close());
 }
 
+function setDiagnosisStatus(key: "Checking" | "DiagnosisEmpty" | "ReportCopied" | "ReportCopyFailed" | "") {
+  els.diagnosisStatus.textContent = key ? t(key) : "";
+}
+
 function wireDiagnosis() {
   els.diagnosisBtn.addEventListener("click", () => void runDiagnosis());
   els.copyDiagnosis.addEventListener("click", async () => {
-    await navigator.clipboard.writeText(diagnosisSafe);
-    els.diagnosisStatus.textContent = t("ReportCopied");
+    if (!diagnosisSafe) {
+      setDiagnosisStatus("ReportCopyFailed");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(diagnosisSafe);
+      setDiagnosisStatus("ReportCopied");
+    } catch {
+      setDiagnosisStatus("ReportCopyFailed");
+    }
   });
 }
 
 async function runDiagnosis() {
   els.diagnosisBtn.disabled = true;
+  setDiagnosisStatus("Checking");
   try {
     const d = await invoke<DiagnosisDto>("run_diagnosis");
     const version = await invoke<string>("app_version");
@@ -641,10 +654,12 @@ async function runDiagnosis() {
     if (state.error) allowed.push(`UiErrorCode=${state.error.code}`);
     diagnosisSafe = allowed.join("\n");
     els.copyDiagnosis.disabled = !diagnosisSafe;
+    setDiagnosisStatus(d.lines.length === 0 ? "DiagnosisEmpty" : "");
     await refreshStatus();
   } catch (e) {
     const parsed = parseInvokeError(e);
     setState(reduce(state, { type: "apply_err", error: mapBackendCode(parsed.code) }));
+    if (!diagnosisSafe) setDiagnosisStatus("DiagnosisEmpty");
   } finally {
     els.diagnosisBtn.disabled = false;
   }

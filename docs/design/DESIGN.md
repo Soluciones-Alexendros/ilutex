@@ -19,15 +19,18 @@ defecto). Ver [baseline-v1.md](./baseline-v1.md) e
 ## Composición v1
 
 Una columna: cabecera → estudio → estado → paleta → brillo → acciones →
-ajustes → diagnóstico → pie. Un solo principal (**Fijar**).
+ajustes → diagnóstico → pie. Un solo principal (**Fijar**), en su propia
+fila. Al abrir, la palabra de estado es «Cargando…» hasta el primer
+status. El diagnóstico sin pasadas dice que aún no hay comprobaciones.
 
 ## Composición v2
 
-- Cabecera con chip de conexión (punto + texto).
+- Cabecera con chip de conexión (punto + texto). Estado inicial «Cargando…».
 - Silueta SVG; opacidad `0.15 + 0.85 * (b/100)^(1/2.2)`; «Vista aproximada»;
   chip al 100 %.
 - Efecto Continuo · Respirar · Arcoíris; primario «Aplicar al teclado».
 - Hex editable + selector nativo; Preferencias colapsadas con interruptores.
+- Diagnóstico vacío: «Aún no hay comprobaciones» hasta la primera pasada.
 
 ## Verificación
 
